@@ -1,5 +1,6 @@
 mod menu;
 mod sidebar;
+mod status_badge;
 mod theme;
 mod workspace;
 

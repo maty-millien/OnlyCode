@@ -1,12 +1,11 @@
 use gpui::{Context, Empty, Pixels, UniformListScrollHandle, div, prelude::*, px, uniform_list};
-use project::{Entry, Project};
+use project::{Entry, Project, Status};
 
-use crate::{theme, workspace::Workspace};
+use crate::{status_badge, theme, workspace::Workspace};
 
 pub const DEFAULT_WIDTH: Pixels = px(260.);
 const MIN_WIDTH: Pixels = px(160.);
 const MIN_MAIN_AREA_WIDTH: Pixels = px(200.);
-const BORDER_WIDTH: Pixels = px(1.);
 const RESIZE_HANDLE_WIDTH: Pixels = px(12.);
 const PADDING: Pixels = px(12.);
 const INDENT: Pixels = px(14.);
@@ -32,8 +31,6 @@ pub fn render(
         .flex()
         .flex_col()
         .bg(theme::sidebar())
-        .border_l(BORDER_WIDTH)
-        .border_color(theme::border())
         .child(
             div()
                 .px(PADDING)
@@ -52,7 +49,7 @@ fn render_resize_handle() -> impl IntoElement {
         .debug_selector(|| "resize-sidebar".into())
         .absolute()
         .top_0()
-        .left(-RESIZE_HANDLE_WIDTH / 2. - BORDER_WIDTH)
+        .left(-RESIZE_HANDLE_WIDTH / 2.)
         .h_full()
         .w(RESIZE_HANDLE_WIDTH)
         .occlude()
@@ -69,12 +66,14 @@ fn render_entries(
         "files",
         count,
         cx.processor(|workspace, range: std::ops::Range<usize>, _, cx| {
-            let entries = workspace.project.as_ref().map_or(&[][..], Project::entries);
-            let visible = entries.iter().enumerate();
+            let Some(project) = &workspace.project else {
+                return Vec::new();
+            };
+            let visible = project.entries().iter().enumerate();
             visible
                 .skip(range.start)
                 .take(range.len())
-                .map(|(index, entry)| render_entry(index, entry, cx))
+                .map(|(index, entry)| render_entry(index, entry, project.status(entry), cx))
                 .collect()
         }),
     )
@@ -85,6 +84,7 @@ fn render_entries(
 fn render_entry(
     index: usize,
     entry: &Entry,
+    status: Option<Status>,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
     div()
@@ -92,6 +92,7 @@ fn render_entry(
         .debug_selector(|| format!("entry-{index}"))
         .w_full()
         .flex()
+        .items_center()
         .py_0p5()
         .pr(PADDING)
         .pl(PADDING + INDENT * entry.depth as f32)
@@ -106,7 +107,15 @@ fn render_entry(
                 .flex_1()
                 .min_w_0()
                 .truncate()
+                .when_some(status.filter(|_| !entry.is_directory), |name, status| {
+                    name.text_color(theme::status(status))
+                })
                 .child(entry.name.clone()),
+        )
+        .children(
+            status
+                .filter(|_| !entry.is_expanded)
+                .map(|status| status_badge::render(status, entry.is_directory).ml_2()),
         )
 }
 

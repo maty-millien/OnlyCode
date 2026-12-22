@@ -1,4 +1,4 @@
-use std::fs;
+use std::{fs, process::Command};
 
 use gpui::{
     Entity, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
@@ -34,6 +34,12 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
     cx.run_until_parked();
 }
 
+fn git(folder: &TempDir, arguments: &[&str]) {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(folder.path()).args(arguments);
+    assert!(command.output().unwrap().status.success());
+}
+
 fn drag_sidebar_to(x: Pixels, cx: &mut VisualTestContext) {
     let start = cx.debug_bounds("resize-sidebar").unwrap().center();
     let none = Modifiers::default();
@@ -43,6 +49,11 @@ fn drag_sidebar_to(x: Pixels, cx: &mut VisualTestContext) {
     }
     cx.simulate_mouse_up(point(x, start.y), MouseButton::Left, none);
     cx.simulate_mouse_move(point(px(500.), start.y), None, none);
+}
+
+fn refresh_changes(cx: &mut VisualTestContext) {
+    cx.executor().advance_clock(changes::REFRESH_INTERVAL);
+    cx.run_until_parked();
 }
 
 fn sidebar_width(cx: &mut VisualTestContext) -> Pixels {
@@ -138,4 +149,27 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
     choose(&long_folder, cx);
     assert!(cx.debug_bounds("entry-0").is_some());
+
+    let repository = sample_folder();
+    git(&repository, &["init"]);
+    git(&repository, &["add", "README.md", "src"]);
+    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    choose(&repository, cx);
+    assert!(cx.debug_bounds("status-A").is_some());
+    assert!(cx.debug_bounds("status-dot").is_some());
+    click("entry-0", cx);
+    assert!(cx.debug_bounds("status-dot").is_none());
+    click("entry-0", cx);
+    assert!(cx.debug_bounds("status-dot").is_some());
+
+    let identity = ["-c", "user.name=a", "-c", "user.email=a"];
+    let commit = ["-c", "commit.gpgsign=false", "commit", "-m", "first"];
+    git(&repository, &[&identity[..], &commit[..]].concat());
+    refresh_changes(cx);
+    assert!(cx.debug_bounds("status-A").is_none());
+    assert!(cx.debug_bounds("status-dot").is_none());
+
+    fs::write(repository.path().join("README.md"), "edited").unwrap();
+    refresh_changes(cx);
+    assert!(cx.debug_bounds("status-M").is_some());
 }

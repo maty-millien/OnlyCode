@@ -1,13 +1,18 @@
 use std::{collections::HashSet, path::Path, process::Command};
 
 pub fn tracked_names(directory: &Path) -> Option<HashSet<String>> {
+    run(directory, &["ls-files", "-z"]).map(|paths| first_names(&paths))
+}
+
+pub fn run(directory: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
     let output = Command::new("git")
+        .env("GIT_OPTIONAL_LOCKS", "0")
         .arg("-C")
         .arg(directory)
-        .args(["ls-files", "-z"])
+        .args(arguments)
         .output()
         .ok()?;
-    output.status.success().then(|| first_names(&output.stdout))
+    output.status.success().then_some(output.stdout)
 }
 
 fn first_names(paths: &[u8]) -> HashSet<String> {

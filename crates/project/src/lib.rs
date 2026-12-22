@@ -1,3 +1,4 @@
+mod changes;
 mod directory;
 mod git;
 
@@ -6,11 +7,13 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub use changes::{Changes, Status};
 pub use directory::Entry;
 
 pub struct Project {
     root: PathBuf,
     entries: Vec<Entry>,
+    changes: Changes,
 }
 
 impl Project {
@@ -19,12 +22,32 @@ impl Project {
             .canonicalize()
             .map_err(|error| directory::cannot_read(path, error))?;
         let entries = directory::read(&root, 0)?;
-        Ok(Self { root, entries })
+        Ok(Self {
+            root,
+            entries,
+            changes: Changes::default(),
+        })
     }
 
     pub fn name(&self) -> String {
         let name = self.root.file_name().unwrap_or(self.root.as_os_str());
         name.to_string_lossy().into_owned()
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    pub fn status(&self, entry: &Entry) -> Option<Status> {
+        self.changes.status(&entry.path)
+    }
+
+    pub fn update_changes(&mut self, changes: Changes) -> bool {
+        let is_new = changes.root() == self.root && changes != self.changes;
+        if is_new {
+            self.changes = changes;
+        }
+        is_new
     }
 
     pub fn entries(&self) -> &[Entry] {

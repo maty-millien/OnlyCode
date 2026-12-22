@@ -1,3 +1,5 @@
+mod changes;
+
 use std::{fmt::Display, path::PathBuf};
 
 use gpui::{
@@ -32,6 +34,7 @@ impl Workspace {
         if let Some(folder) = folder {
             workspace.open_folder(folder, cx);
         }
+        Self::watch_changes(cx);
         workspace
     }
 
@@ -56,6 +59,7 @@ impl Workspace {
     fn open_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
         let result = Project::open(&folder).map(|project| self.show_project(project));
         self.show_result(result, cx);
+        self.refresh_changes(cx).detach();
     }
 
     fn show_project(&mut self, project: Project) {
