@@ -114,7 +114,12 @@ fn render_entry(
         .on_click(cx.listener(move |this, _, _, cx| this.open_entry(index, cx)))
         .children((0..entry.depth).map(|level| render_guide(index, level)))
         .child(render_chevron_slot(entry))
-        .child(entry_icon::render(entry).mr_2())
+        .child(
+            div()
+                .flex_none()
+                .mr_2()
+                .child(entry_icon::render(entry, cx)),
+        )
         .child(
             div()
                 .flex_1()

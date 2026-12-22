@@ -12,10 +12,10 @@ use gpui::{
 use project::{File, Project};
 
 use crate::{
-    chat_sidebar,
+    chat_sidebar, file_icon,
     file_view::FileView,
     island, main_area,
-    menu::OpenFolder,
+    menu::{OpenFolder, UseIconPack},
     sidebar::{self, ResizeSidebar},
     theme,
 };
@@ -117,6 +117,11 @@ impl Workspace {
         .detach();
     }
 
+    fn use_icon_pack(&mut self, pack: &UseIconPack, _: &mut Window, cx: &mut Context<Self>) {
+        let result = file_icon::use_pack(&pack.name, cx);
+        self.show_result(result, cx);
+    }
+
     fn open_choice(&mut self, choice: gpui::Result<Option<Vec<PathBuf>>>, cx: &mut Context<Self>) {
         match choice {
             Ok(paths) => {
@@ -143,6 +148,7 @@ impl Render for Workspace {
             .flex()
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
+            .on_action(cx.listener(Self::use_icon_pack))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())
