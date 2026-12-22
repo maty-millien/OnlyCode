@@ -1,4 +1,6 @@
 mod changes;
+mod committed;
+mod diff;
 mod directory;
 mod file;
 mod git;
@@ -9,6 +11,7 @@ use std::{
 };
 
 pub use changes::{Changes, Status};
+pub use diff::{ChangeKind, FileDiff, Hunk, Side, Version};
 pub use directory::Entry;
 pub use file::File;
 
@@ -42,6 +45,10 @@ impl Project {
 
     pub fn status(&self, entry: &Entry) -> Option<Status> {
         self.changes.status(&entry.path)
+    }
+
+    pub fn has_changes(&self, path: &Path) -> bool {
+        self.changes.status(path).is_some()
     }
 
     pub fn update_changes(&mut self, changes: Changes) -> bool {

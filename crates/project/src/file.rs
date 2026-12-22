@@ -23,7 +23,7 @@ impl File {
     }
 }
 
-fn read_text(path: &Path) -> io::Result<String> {
+pub fn read_text(path: &Path) -> io::Result<String> {
     let metadata = fs::metadata(path)?;
     if !metadata.is_file() {
         return Err(io::Error::other("it is not a regular file"));
@@ -31,5 +31,9 @@ fn read_text(path: &Path) -> io::Result<String> {
     if metadata.len() > MAX_SIZE {
         return Err(io::Error::other("it is larger than 5 MB"));
     }
-    String::from_utf8(fs::read(path)?).map_err(|_| io::Error::other("it is not a text file"))
+    decode(fs::read(path)?)
+}
+
+pub fn decode(content: Vec<u8>) -> io::Result<String> {
+    String::from_utf8(content).map_err(|_| io::Error::other("it is not a text file"))
 }

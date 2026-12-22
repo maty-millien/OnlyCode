@@ -1,14 +1,11 @@
 use std::{io, time::Instant};
 
-use gpui::{Context, Pixels, Window};
-use project::File;
-
 use super::Workspace;
 use crate::{
     entry_list::ROW_HEIGHT,
-    file_view::FileView,
     reveal::{Frame, Reveal},
 };
+use gpui::{Context, Pixels, Window};
 
 impl Workspace {
     pub fn open_entry(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -44,7 +41,8 @@ impl Workspace {
             }
             Some(entry) if entry.is_directory => self.expand_directory(index, cx),
             Some(entry) => {
-                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file, cx)))
+                let path = entry.path.clone();
+                self.open_file(&path, cx)
             }
             None => Ok(()),
         };

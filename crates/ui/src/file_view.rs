@@ -1,42 +1,57 @@
 use std::{ops::Range, path::Path};
 
 use gpui::{
-    Context, Div, FontWeight, HighlightStyle, ListHorizontalSizingBehavior, Pixels, StyledText,
-    Task, UniformListScrollHandle, div, prelude::*, px, uniform_list,
+    AnyElement, Context, Div, Entity, ListHorizontalSizingBehavior, Pixels, StyledText, Task,
+    UniformListScrollHandle, div, prelude::*, uniform_list,
 };
 use highlight::Span;
 use project::File;
 
-use crate::{highlighting, tabs, theme, workspace::Workspace};
-
-const LINE_HEIGHT: Pixels = px(20.);
-const FONT_SIZE: Pixels = px(13.);
-const DIGIT_WIDTH: Pixels = px(8.);
+use crate::{
+    code::{self, LINE_HEIGHT},
+    diff_view::DiffView,
+    file_header, highlighting, tabs, theme,
+    workspace::Workspace,
+};
 
 pub struct FileView {
     pub file: File,
     pub highlights: Vec<Vec<Span>>,
+    pub diff: Option<Entity<DiffView>>,
+    pub shows_diff: bool,
     _highlighting: Task<()>,
     longest_line: Option<usize>,
     scroll: UniformListScrollHandle,
 }
 
 impl FileView {
-    pub fn new(mut file: File, cx: &mut Context<Workspace>) -> Self {
-        let highlighting = highlighting::start(file.clone(), cx);
+    pub fn new(
+        mut file: File,
+        diff: Option<Entity<DiffView>>,
+        cx: &mut Context<Workspace>,
+    ) -> Self {
+        let highlighting =
+            highlighting::start(file.clone(), cx, |workspace: &mut Workspace, batch| {
+                if let Some(view) = &mut workspace.open_file {
+                    view.highlights.extend(batch);
+                }
+            });
         for line in &mut file.lines {
             *line = tabs::expand(line);
         }
-        let lines = file.lines.iter().enumerate();
         Self {
             highlights: Vec::new(),
+            shows_diff: diff.is_some(),
+            diff,
             _highlighting: highlighting,
-            longest_line: lines
-                .max_by_key(|(_, line)| line.chars().count())
-                .map(|(index, _)| index),
+            longest_line: code::longest_line(&file.lines),
             file,
             scroll: UniformListScrollHandle::new(),
         }
+    }
+
+    pub fn shown_diff(&self) -> Option<&Entity<DiffView>> {
+        self.diff.as_ref().filter(|_| self.shows_diff)
     }
 
     pub fn render(&self, root: &Path, cx: &mut Context<Workspace>) -> Div {
@@ -46,20 +61,15 @@ impl FileView {
             .min_h_0()
             .flex()
             .flex_col()
-            .child(self.render_header(root))
-            .child(self.render_lines(cx))
+            .child(file_header::render(self, root, cx))
+            .child(self.render_content(cx))
     }
 
-    fn render_header(&self, root: &Path) -> Div {
-        let path = self.file.path.strip_prefix(root);
-        let path = path.unwrap_or(&self.file.path).display().to_string();
-        div()
-            .px_5()
-            .pt(px(14.))
-            .pb_2()
-            .font_weight(FontWeight::BOLD)
-            .truncate()
-            .child(path)
+    fn render_content(&self, cx: &mut Context<Workspace>) -> AnyElement {
+        match self.shown_diff() {
+            Some(diff) => diff.clone().into_any_element(),
+            None => self.render_lines(cx).into_any_element(),
+        }
     }
 
     fn render_lines(&self, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
@@ -77,31 +87,23 @@ impl FileView {
         .flex_1()
         .mb_4()
         .font_family(theme::CODE_FONT)
-        .text_size(FONT_SIZE)
+        .text_size(code::FONT_SIZE)
         .line_height(LINE_HEIGHT)
     }
 
     fn render_visible(&self, range: Range<usize>) -> Vec<Div> {
         let lines = &self.file.lines;
-        let number_width = DIGIT_WIDTH * lines.len().to_string().len() as f32;
+        let number_width = code::number_width(lines.len());
         let visible = lines.iter().enumerate();
         visible
             .skip(range.start)
             .take(range.len())
             .map(|(index, line)| {
                 let spans = self.highlights.get(index).map_or(&[][..], Vec::as_slice);
-                render_line(index, render_code(line, spans), number_width)
+                render_line(index, code::render(line, spans), number_width)
             })
             .collect()
     }
-}
-
-fn render_code(line: &str, spans: &[Span]) -> StyledText {
-    let highlights = spans.iter().map(|(range, token)| {
-        let color = theme::token(*token).into();
-        (range.clone(), HighlightStyle::color(color))
-    });
-    StyledText::new(line.to_owned()).with_highlights(highlights)
 }
 
 fn render_line(index: usize, code: StyledText, number_width: Pixels) -> Div {

@@ -1,3 +1,5 @@
+mod diffs;
+
 use super::*;
 use std::{fs, process::Command};
 use tempfile::TempDir;

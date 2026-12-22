@@ -1,3 +1,4 @@
+mod diffs;
 mod folders;
 mod names;
 mod support;
@@ -159,6 +160,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("file-view").is_none());
     click("entry-1", cx);
     assert!(cx.debug_bounds("file-view").is_some());
+    click("show-File", cx);
     assert!(cx.debug_bounds("line-0").is_some());
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");

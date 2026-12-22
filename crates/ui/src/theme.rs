@@ -1,6 +1,6 @@
 use gpui::{Rgba, rgb};
 use highlight::Token;
-use project::Status;
+use project::{ChangeKind, Status};
 
 pub fn background() -> Rgba {
     rgb(0x181c26)
@@ -32,6 +32,44 @@ pub fn status(status: Status) -> Rgba {
         Status::Modified => rgb(0xe2c08d),
         Status::Conflicted => rgb(0xf07178),
     }
+}
+
+pub fn change(kind: ChangeKind) -> Rgba {
+    mix(change_accent(kind), 0.26)
+}
+
+pub fn pale_change(kind: ChangeKind) -> Rgba {
+    mix(change_accent(kind), 0.1)
+}
+
+fn change_accent(kind: ChangeKind) -> Rgba {
+    match kind {
+        ChangeKind::Added => rgb(0x8cc98f),
+        ChangeKind::Removed => rgb(0xa8adb8),
+        ChangeKind::Modified => rgb(0x73d0ff),
+    }
+}
+
+fn mix(color: Rgba, amount: f32) -> Rgba {
+    let base = sidebar();
+    let blend = |base: f32, color: f32| base + (color - base) * amount;
+    Rgba {
+        r: blend(base.r, color.r),
+        g: blend(base.g, color.g),
+        b: blend(base.b, color.b),
+        a: 1.,
+    }
+}
+
+pub fn token_on_change(kind: Token) -> Rgba {
+    match kind {
+        Token::Comment => rgb(0xa0aabd),
+        _ => token(kind),
+    }
+}
+
+pub fn line_number_on_change() -> Rgba {
+    rgb(0xa0aabd)
 }
 
 pub fn token(token: Token) -> Rgba {
