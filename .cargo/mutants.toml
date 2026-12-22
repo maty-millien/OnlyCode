@@ -1,5 +1,6 @@
-exclude_globs = ["crates/onlycode/src/main.rs", "crates/ui/src/theme.rs"]
+exclude_globs = ["crates/ui/src/theme.rs"]
 exclude_re = [
+    "replace main with",
     "replace run with",
     "in open_main_window",
     "in render_entry",

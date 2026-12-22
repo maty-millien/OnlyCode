@@ -18,7 +18,7 @@ pub fn render(
         .flex()
         .flex_col()
         .bg(theme::sidebar())
-        .border_r_1()
+        .border_l_1()
         .border_color(theme::border())
         .child(
             div()

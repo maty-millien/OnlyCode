@@ -66,6 +66,13 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert_eq!(error(&workspace, cx), None);
     assert!(cx.debug_bounds("open-folder").is_none());
     assert_eq!(names(&workspace, cx), ["src", "README.md"]);
+    let window_width = cx.update(|window, _| window.viewport_size().width);
+    assert_eq!(cx.debug_bounds("entry-0").unwrap().right(), window_width);
+
+    let long_failure = Err(std::io::Error::other("long error ".repeat(100)).into());
+    workspace.update(cx, |workspace, cx| workspace.open_choice(long_failure, cx));
+    cx.run_until_parked();
+    assert_eq!(cx.debug_bounds("entry-0").unwrap().right(), window_width);
 
     click("entry-0", cx);
     assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);

@@ -80,6 +80,7 @@ impl Workspace {
     fn render_main_area(&self, cx: &mut Context<Self>) -> Div {
         div()
             .flex_1()
+            .min_w_0()
             .flex()
             .flex_col()
             .items_center()
@@ -127,12 +128,12 @@ impl Render for Workspace {
             .bg(theme::background())
             .text_color(theme::text())
             .text_sm()
+            .child(self.render_main_area(cx))
             .children(
                 self.project
                     .as_ref()
                     .map(|project| sidebar::render(project, &self.scroll, cx)),
             )
-            .child(self.render_main_area(cx))
     }
 }
 
