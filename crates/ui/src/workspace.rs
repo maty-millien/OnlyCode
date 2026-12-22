@@ -54,7 +54,7 @@ impl Workspace {
         };
         let result = match project.entries().get(index) {
             Some(entry) if !entry.is_directory => {
-                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file)))
+                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file, cx)))
             }
             _ => project.toggle_directory(index),
         };

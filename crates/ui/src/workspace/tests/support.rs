@@ -66,3 +66,21 @@ pub fn names(workspace: &Entity<Workspace>, cx: &VisualTestContext) -> Vec<Strin
 pub fn error(workspace: &Entity<Workspace>, cx: &VisualTestContext) -> Option<String> {
     workspace.read_with(cx, |workspace, _| workspace.error.clone())
 }
+
+pub fn highlights(
+    workspace: &Entity<Workspace>,
+    cx: &VisualTestContext,
+) -> Vec<Vec<(String, Token)>> {
+    workspace.read_with(cx, |workspace, _| {
+        let view = workspace.open_file.as_ref().unwrap();
+        let lines = view.file.lines.iter().zip(&view.highlights);
+        lines
+            .map(|(line, spans)| {
+                let spans = spans.iter().cloned();
+                spans
+                    .map(|(range, token)| (line[range].to_owned(), token))
+                    .collect()
+            })
+            .collect()
+    })
+}

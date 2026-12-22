@@ -7,6 +7,7 @@ use crate::directory::cannot_read;
 
 pub const MAX_SIZE: u64 = 5 * 1024 * 1024;
 
+#[derive(Clone)]
 pub struct File {
     pub path: PathBuf,
     pub lines: Vec<String>,

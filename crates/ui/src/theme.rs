@@ -1,4 +1,5 @@
 use gpui::{Rgba, rgb};
+use highlight::Token;
 use project::Status;
 
 pub fn background() -> Rgba {
@@ -30,6 +31,26 @@ pub fn status(status: Status) -> Rgba {
         Status::Added => rgb(0x8cc98f),
         Status::Modified => rgb(0xe2c08d),
         Status::Conflicted => rgb(0xf07178),
+    }
+}
+
+pub fn token(token: Token) -> Rgba {
+    match token {
+        Token::Attribute => rgb(0xffd173),
+        Token::Comment => rgb(0x7a8599),
+        Token::Constant => rgb(0xdfbfff),
+        Token::Deleted => rgb(0xf28779),
+        Token::Emphasis => rgb(0xffad66),
+        Token::Function => rgb(0xffd173),
+        Token::Heading => rgb(0xffd173),
+        Token::Inserted => rgb(0x8cc98f),
+        Token::Keyword => rgb(0xffad66),
+        Token::Link => rgb(0x5ccfe6),
+        Token::Operator => rgb(0xf29e74),
+        Token::String => rgb(0xd5ff80),
+        Token::Tag => rgb(0x5ccfe6),
+        Token::Type => rgb(0x73d0ff),
+        Token::Variable => rgb(0xcccac2),
     }
 }
 

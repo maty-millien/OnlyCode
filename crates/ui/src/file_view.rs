@@ -1,31 +1,36 @@
-use std::path::Path;
+use std::{ops::Range, path::Path};
 
 use gpui::{
-    Context, Div, FontWeight, ListHorizontalSizingBehavior, Pixels, UniformListScrollHandle, div,
-    prelude::*, px, uniform_list,
+    Context, Div, FontWeight, HighlightStyle, ListHorizontalSizingBehavior, Pixels, StyledText,
+    Task, UniformListScrollHandle, div, prelude::*, px, uniform_list,
 };
+use highlight::Span;
 use project::File;
 
-use crate::{theme, workspace::Workspace};
+use crate::{highlighting, tabs, theme, workspace::Workspace};
 
 const LINE_HEIGHT: Pixels = px(20.);
 const FONT_SIZE: Pixels = px(13.);
 const DIGIT_WIDTH: Pixels = px(8.);
-const TAB: &str = "    ";
 
 pub struct FileView {
     pub file: File,
+    pub highlights: Vec<Vec<Span>>,
+    _highlighting: Task<()>,
     longest_line: Option<usize>,
     scroll: UniformListScrollHandle,
 }
 
 impl FileView {
-    pub fn new(mut file: File) -> Self {
+    pub fn new(mut file: File, cx: &mut Context<Workspace>) -> Self {
+        let highlighting = highlighting::start(file.clone(), cx);
         for line in &mut file.lines {
-            *line = line.replace('\t', TAB);
+            *line = tabs::expand(line);
         }
         let lines = file.lines.iter().enumerate();
         Self {
+            highlights: Vec::new(),
+            _highlighting: highlighting,
             longest_line: lines
                 .max_by_key(|(_, line)| line.chars().count())
                 .map(|(index, _)| index),
@@ -61,18 +66,9 @@ impl FileView {
         uniform_list(
             "lines",
             self.file.lines.len(),
-            cx.processor(|workspace, range: std::ops::Range<usize>, _, _| {
-                let lines = workspace
-                    .open_file
-                    .as_ref()
-                    .map_or(&[][..], |view| &view.file.lines);
-                let number_width = DIGIT_WIDTH * lines.len().to_string().len() as f32;
-                let visible = lines.iter().enumerate();
-                visible
-                    .skip(range.start)
-                    .take(range.len())
-                    .map(|(index, line)| render_line(index, line, number_width))
-                    .collect()
+            cx.processor(|workspace, range: Range<usize>, _, _| {
+                let view = workspace.open_file.as_ref();
+                view.map_or_else(Vec::new, |view| view.render_visible(range))
             }),
         )
         .with_width_from_item(self.longest_line)
@@ -84,9 +80,31 @@ impl FileView {
         .text_size(FONT_SIZE)
         .line_height(LINE_HEIGHT)
     }
+
+    fn render_visible(&self, range: Range<usize>) -> Vec<Div> {
+        let lines = &self.file.lines;
+        let number_width = DIGIT_WIDTH * lines.len().to_string().len() as f32;
+        let visible = lines.iter().enumerate();
+        visible
+            .skip(range.start)
+            .take(range.len())
+            .map(|(index, line)| {
+                let spans = self.highlights.get(index).map_or(&[][..], Vec::as_slice);
+                render_line(index, render_code(line, spans), number_width)
+            })
+            .collect()
+    }
 }
 
-fn render_line(index: usize, line: &str, number_width: Pixels) -> Div {
+fn render_code(line: &str, spans: &[Span]) -> StyledText {
+    let highlights = spans.iter().map(|(range, token)| {
+        let color = theme::token(*token).into();
+        (range.clone(), HighlightStyle::color(color))
+    });
+    StyledText::new(line.to_owned()).with_highlights(highlights)
+}
+
+fn render_line(index: usize, code: StyledText, number_width: Pixels) -> Div {
     div()
         .debug_selector(|| format!("line-{index}"))
         .h(LINE_HEIGHT)
@@ -102,5 +120,5 @@ fn render_line(index: usize, line: &str, number_width: Pixels) -> Div {
                 .text_color(theme::line_number())
                 .child((index + 1).to_string()),
         )
-        .child(div().flex_none().child(line.to_owned()))
+        .child(div().flex_none().child(code))
 }

@@ -6,6 +6,7 @@ use gpui::{
     Entity, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
     point, px, size,
 };
+use highlight::Token;
 use tempfile::TempDir;
 
 use super::*;
@@ -160,6 +161,13 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");
     workspace.read_with(cx, |workspace, _| assert!(workspace.is_open(&readme)));
+
+    let text = format!("{}\t# T\t`c`", "- a\n".repeat(600));
+    fs::write(&readme, text).unwrap();
+    click("entry-1", cx);
+    let highlights = highlights(&workspace, cx);
+    assert_eq!(highlights.len(), 601);
+    assert_eq!(highlights[600], [("`c`".to_owned(), Token::String)]);
 
     fs::write(&readme, [0xff]).unwrap();
     click("entry-1", cx);

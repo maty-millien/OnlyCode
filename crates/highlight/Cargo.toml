@@ -1,0 +1,9 @@
+[package]
+name = "highlight"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+syntect.workspace = true
+two-face.workspace = true
