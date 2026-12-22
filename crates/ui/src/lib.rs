@@ -1,6 +1,7 @@
 mod chat_sidebar;
 mod entry_icon;
 mod entry_list;
+mod entry_name;
 mod file_icon;
 mod file_view;
 mod highlighting;

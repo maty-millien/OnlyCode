@@ -1,4 +1,5 @@
 mod folders;
+mod names;
 mod support;
 
 use std::{fs, process::Command, time::Duration};
