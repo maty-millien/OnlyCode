@@ -94,27 +94,37 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("open-folder").is_none());
     assert_eq!(names(&workspace, cx), ["src", "README.md"]);
     let window_width = cx.update(|window, _| window.viewport_size().width);
-    assert_eq!(cx.debug_bounds("entry-0").unwrap().right(), window_width);
+    assert_eq!(
+        cx.debug_bounds("entry-0").unwrap().right(),
+        window_width - sidebar::MARGIN
+    );
 
     assert_eq!(sidebar_width(cx), sidebar::DEFAULT_WIDTH);
+    let island = cx.debug_bounds("sidebar").unwrap();
+    let window_height = cx.update(|window, _| window.viewport_size().height);
+    assert_eq!(island.top(), sidebar::MARGIN);
+    assert_eq!(island.bottom(), window_height - sidebar::MARGIN);
     let handle = cx.debug_bounds("resize-sidebar").unwrap();
     let sidebar_edge = cx.debug_bounds("sidebar").unwrap().left();
     assert_eq!(handle.center().x, sidebar_edge);
     drag_sidebar_to(window_width - px(400.), cx);
-    assert_eq!(sidebar_width(cx), px(400.));
+    assert_eq!(sidebar_width(cx), px(400.) - sidebar::MARGIN);
     drag_sidebar_to(window_width - px(20.), cx);
     assert_eq!(sidebar_width(cx), px(160.));
     drag_sidebar_to(px(10.), cx);
-    assert_eq!(sidebar_width(cx), window_width - px(200.));
+    assert_eq!(sidebar_width(cx), window_width - px(200.) - sidebar::MARGIN);
     cx.simulate_resize(size(px(800.), px(600.)));
     cx.run_until_parked();
-    assert_eq!(sidebar_width(cx), px(600.));
+    assert_eq!(sidebar_width(cx), px(600.) - sidebar::MARGIN);
     let window_width = px(800.);
 
     let long_failure = Err(std::io::Error::other("long error ".repeat(100)).into());
     workspace.update(cx, |workspace, cx| workspace.open_choice(long_failure, cx));
     cx.run_until_parked();
-    assert_eq!(cx.debug_bounds("entry-0").unwrap().right(), window_width);
+    assert_eq!(
+        cx.debug_bounds("entry-0").unwrap().right(),
+        window_width - sidebar::MARGIN
+    );
 
     click("entry-0", cx);
     assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);

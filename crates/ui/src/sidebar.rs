@@ -4,6 +4,8 @@ use project::{Entry, Project, Status};
 use crate::{status_badge, theme, workspace::Workspace};
 
 pub const DEFAULT_WIDTH: Pixels = px(260.);
+pub const MARGIN: Pixels = px(8.);
+const CORNER_RADIUS: Pixels = px(10.);
 const MIN_WIDTH: Pixels = px(160.);
 const MIN_MAIN_AREA_WIDTH: Pixels = px(200.);
 const RESIZE_HANDLE_WIDTH: Pixels = px(12.);
@@ -13,7 +15,9 @@ const INDENT: Pixels = px(14.);
 pub struct ResizeSidebar;
 
 pub fn fit_width(width: Pixels, window_width: Pixels) -> Pixels {
-    width.min(window_width - MIN_MAIN_AREA_WIDTH).max(MIN_WIDTH)
+    width
+        .min(window_width - MIN_MAIN_AREA_WIDTH - MARGIN)
+        .max(MIN_WIDTH)
 }
 
 pub fn render(
@@ -26,7 +30,10 @@ pub fn render(
         .debug_selector(|| "sidebar".into())
         .relative()
         .w(width)
-        .h_full()
+        .my(MARGIN)
+        .mr(MARGIN)
+        .pb_2()
+        .rounded(CORNER_RADIUS)
         .flex_none()
         .flex()
         .flex_col()
@@ -34,7 +41,8 @@ pub fn render(
         .child(
             div()
                 .px(PADDING)
-                .py_3()
+                .pt_2()
+                .pb_4()
                 .font_weight(gpui::FontWeight::BOLD)
                 .truncate()
                 .child(project.name()),

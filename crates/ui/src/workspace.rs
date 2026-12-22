@@ -52,7 +52,10 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let window_width = window.viewport_size().width;
-        self.sidebar_width = sidebar::fit_width(window_width - drag.event.position.x, window_width);
+        self.sidebar_width = sidebar::fit_width(
+            window_width - sidebar::MARGIN - drag.event.position.x,
+            window_width,
+        );
         cx.notify();
     }
 
