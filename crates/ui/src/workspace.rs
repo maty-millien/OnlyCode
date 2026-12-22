@@ -1,4 +1,5 @@
 mod changes;
+mod diffs;
 mod entries;
 mod names;
 
@@ -20,7 +21,7 @@ use crate::{
     chat_sidebar, file_icon,
     file_view::FileView,
     island, main_area,
-    menu::{HideFullName, OpenFolder, UseIconPack},
+    menu::{HideFullName, NextChange, OpenFolder, PreviousChange, UseIconPack},
     reveal::Reveal,
     sidebar::{self, ResizeSidebar},
     theme,
@@ -152,6 +153,10 @@ impl Render for Workspace {
             .on_action(cx.listener(Self::choose_folder))
             .on_action(cx.listener(Self::use_icon_pack))
             .on_action(cx.listener(|this, _: &HideFullName, _, cx| this.dismiss_full_name(cx)))
+            .on_action(cx.listener(|this, _: &NextChange, _, cx| this.go_to_next_change(cx)))
+            .on_action(cx.listener(|this, _: &PreviousChange, _, cx| {
+                this.go_to_previous_change(cx);
+            }))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())

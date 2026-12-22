@@ -1,10 +1,10 @@
-use std::{collections::HashSet, path::Path, process::Command};
+use std::{collections::HashSet, ffi::OsStr, path::Path, process::Command};
 
 pub fn tracked_names(directory: &Path) -> Option<HashSet<String>> {
     run(directory, &["ls-files", "-z"]).map(|paths| first_names(&paths))
 }
 
-pub fn run(directory: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
+pub fn run(directory: &Path, arguments: &[impl AsRef<OsStr>]) -> Option<Vec<u8>> {
     let output = Command::new("git")
         .env("GIT_OPTIONAL_LOCKS", "0")
         .arg("-C")

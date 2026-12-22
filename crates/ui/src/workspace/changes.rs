@@ -25,6 +25,7 @@ impl Workspace {
         let Some(project) = &self.project else {
             return Task::ready(());
         };
+        self.refresh_diff(cx);
         let root = project.root().to_path_buf();
         let changes = cx.background_spawn(async move { Changes::read(&root) });
         cx.spawn(async move |this, cx| {

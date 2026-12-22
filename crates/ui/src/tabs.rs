@@ -1,4 +1,4 @@
-use highlight::Span;
+use std::ops::Range;
 
 const TAB: &str = "    ";
 
@@ -6,7 +6,7 @@ pub fn expand(line: &str) -> String {
     line.replace('\t', TAB)
 }
 
-pub fn shift(line: &str, mut spans: Vec<Span>) -> Vec<Span> {
+pub fn shift<T>(line: &str, mut spans: Vec<(Range<usize>, T)>) -> Vec<(Range<usize>, T)> {
     let mut added = 0;
     let mut tabs = line.match_indices('\t').map(|(tab, _)| tab).peekable();
     let mut shifted = |offset: usize| {
