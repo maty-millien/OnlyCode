@@ -24,4 +24,4 @@ jobs:
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-mutants
-      - run: cargo mutants --in-place --no-shuffle
+      - run: env -u CARGO_TARGET_DIR cargo mutants --jobs 4 --no-shuffle
