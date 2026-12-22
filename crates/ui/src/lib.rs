@@ -1,5 +1,6 @@
 mod chat_sidebar;
 mod entry_icon;
+mod entry_list;
 mod file_icon;
 mod file_view;
 mod highlighting;
@@ -8,6 +9,8 @@ mod island;
 mod main_area;
 mod menu;
 mod mock_chats;
+mod motion;
+mod reveal;
 mod sidebar;
 mod tabs;
 mod theme;
@@ -23,7 +26,10 @@ use workspace::Workspace;
 pub fn run(folder: Option<PathBuf>) {
     application()
         .with_quit_mode(QuitMode::LastWindowClosed)
-        .run(|cx| start(folder, cx));
+        .run(|cx| {
+            motion::init(cx);
+            start(folder, cx);
+        });
 }
 
 fn start(folder: Option<PathBuf>, cx: &mut App) {

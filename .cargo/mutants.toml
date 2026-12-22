@@ -1,4 +1,4 @@
-exclude_globs = ["crates/ui/src/theme.rs", "crates/ui/src/window_options.rs"]
+exclude_globs = ["crates/ui/src/motion.rs", "crates/ui/src/theme.rs", "crates/ui/src/window_options.rs"]
 exclude_re = [
     "replace main with",
     "replace run with",

@@ -1,4 +1,5 @@
 mod changes;
+mod entries;
 
 use std::{
     fmt::Display,
@@ -9,13 +10,14 @@ use gpui::{
     App, Context, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
     UniformListScrollHandle, Window, div, prelude::*,
 };
-use project::{File, Project};
+use project::Project;
 
 use crate::{
     chat_sidebar, file_icon,
     file_view::FileView,
     island, main_area,
     menu::{OpenFolder, UseIconPack},
+    reveal::Reveal,
     sidebar::{self, ResizeSidebar},
     theme,
 };
@@ -26,6 +28,7 @@ pub struct Workspace {
     selected_chat: usize,
     sidebar_width: Pixels,
     scroll: UniformListScrollHandle,
+    reveal: Option<Reveal>,
     pub error: Option<String>,
     focus_handle: FocusHandle,
 }
@@ -38,6 +41,7 @@ impl Workspace {
             selected_chat: 0,
             sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
+            reveal: None,
             error: None,
             focus_handle: cx.focus_handle(),
         };
@@ -46,19 +50,6 @@ impl Workspace {
         }
         Self::watch_changes(cx);
         workspace
-    }
-
-    pub fn open_entry(&mut self, index: usize, cx: &mut Context<Self>) {
-        let Some(project) = &mut self.project else {
-            return;
-        };
-        let result = match project.entries().get(index) {
-            Some(entry) if !entry.is_directory => {
-                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file, cx)))
-            }
-            _ => project.toggle_directory(index),
-        };
-        self.show_result(result, cx);
     }
 
     pub fn is_open(&self, path: &Path) -> bool {
@@ -95,6 +86,7 @@ impl Workspace {
         self.project = Some(project);
         self.open_file = None;
         self.scroll = UniformListScrollHandle::new();
+        self.reveal = None;
     }
 
     fn show_result<E: Display>(&mut self, result: Result<(), E>, cx: &mut Context<Self>) {
@@ -143,6 +135,7 @@ impl Focusable for Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let sidebar_width = sidebar::fit_width(self.sidebar_width, window.viewport_size().width);
+        let frame = self.next_frame(window, cx);
         div()
             .size_full()
             .flex()
@@ -156,9 +149,9 @@ impl Render for Workspace {
             .child(chat_sidebar::render(self.selected_chat, cx))
             .child(main_area::render(self, cx))
             .children(
-                self.project
-                    .as_ref()
-                    .map(|project| sidebar::render(project, sidebar_width, &self.scroll, cx)),
+                self.project.as_ref().map(|project| {
+                    sidebar::render(project, sidebar_width, frame, &self.scroll, cx)
+                }),
             )
     }
 }

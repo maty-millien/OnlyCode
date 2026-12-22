@@ -1,6 +1,7 @@
+mod folders;
 mod support;
 
-use std::{fs, process::Command};
+use std::{fs, process::Command, time::Duration};
 
 use gpui::{
     Entity, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
@@ -10,7 +11,7 @@ use highlight::Token;
 use tempfile::TempDir;
 
 use super::*;
-use crate::menu;
+use crate::{entry_list::ROW_HEIGHT, menu};
 use support::*;
 
 #[gpui::test]
@@ -50,7 +51,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     click("entry-0", cx);
     assert!(cx.debug_bounds("icon-folder-app-open").is_some());
     click("entry-0", cx);
-    assert!(cx.debug_bounds("icon-chevron-right").is_some());
+    assert!(cx.debug_bounds("icon-chevron").is_some());
     assert!(cx.debug_bounds("icon-folder-open").is_none());
 
     use_icon_pack("plain", cx);
@@ -107,7 +108,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert_eq!(names(&workspace, cx), ["app", "main.rs", "README.md"]);
     assert!(cx.debug_bounds("icon-folder").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_some());
-    let chevron = cx.debug_bounds("icon-chevron-down").unwrap();
+    let chevron = cx.debug_bounds("icon-chevron").unwrap();
     let guide = cx.debug_bounds("guide-1-0").unwrap();
     assert_eq!(guide.center().x, chevron.center().x);
     assert_eq!(
@@ -128,26 +129,6 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     fs::remove_dir_all(folder.path().join("app")).unwrap();
     click("entry-0", cx);
     assert!(error(&workspace, cx).is_some());
-
-    let long_folder = tempfile::tempdir().unwrap();
-    fs::create_dir(long_folder.path().join(".vscode")).unwrap();
-    for index in 0..500 {
-        fs::write(long_folder.path().join(format!("{index}.txt")), "").unwrap();
-    }
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
-    choose(&long_folder, cx);
-    assert!(cx.debug_bounds("icon-vs").is_some());
-    let position = cx.debug_bounds("entry-0").unwrap().center();
-    cx.simulate_event(ScrollEvent {
-        position,
-        delta: ScrollDelta::Pixels(point(px(0.), px(-3000.))),
-        ..Default::default()
-    });
-    assert!(cx.debug_bounds("entry-0").is_none());
-
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
-    choose(&long_folder, cx);
-    assert!(cx.debug_bounds("entry-0").is_some());
 
     let repository = sample_folder();
     git(&repository, &["init"]);

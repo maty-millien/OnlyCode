@@ -21,10 +21,26 @@ pub fn open_window(
     (workspace, VisualTestContext::from_window(window.into(), cx))
 }
 
-pub fn click(selector: &'static str, cx: &mut VisualTestContext) {
+pub fn press(selector: &'static str, cx: &mut VisualTestContext) {
     let bounds = cx.debug_bounds(selector).unwrap();
     cx.simulate_click(bounds.center(), Modifiers::default());
     cx.run_until_parked();
+}
+
+pub fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    press(selector, cx);
+    next_frame(Duration::from_millis(200), cx);
+}
+
+pub fn next_frame(delay: Duration, cx: &mut VisualTestContext) -> usize {
+    cx.executor().advance_clock(delay);
+    let count = cx.update(|window, cx| window.simulate_next_frame(cx));
+    cx.run_until_parked();
+    count
+}
+
+pub fn top(selector: &'static str, cx: &mut VisualTestContext) -> Pixels {
+    cx.debug_bounds(selector).unwrap().top()
 }
 
 pub fn git(folder: &TempDir, arguments: &[&str]) {
