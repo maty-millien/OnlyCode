@@ -12,7 +12,11 @@ futures = "0.3"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
 highlight = { path = "crates/highlight" }
+icons = { path = "crates/icons" }
 project = { path = "crates/project" }
+rust-embed = { version = "8", features = ["include-exclude"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig"] }
 tempfile = "3"
 two-face = { version = "0.5.3", default-features = false, features = ["syntect-onig"] }

@@ -42,12 +42,28 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     choose(&folder, cx);
     assert_eq!(error(&workspace, cx), None);
     assert!(cx.debug_bounds("open-folder").is_none());
-    assert_eq!(names(&workspace, cx), ["src", "README.md"]);
-    let folder_icon = cx.debug_bounds("icon-folder").unwrap();
+    assert_eq!(names(&workspace, cx), ["app", "README.md"]);
+    let folder_icon = cx.debug_bounds("icon-folder-app").unwrap();
+    let file_icon = cx.debug_bounds("icon-readme_dark").unwrap();
+    assert_eq!(file_icon.left(), folder_icon.left());
+    assert_eq!(file_icon.size, folder_icon.size);
+    click("entry-0", cx);
+    assert!(cx.debug_bounds("icon-folder-app-open").is_some());
+    click("entry-0", cx);
     assert!(cx.debug_bounds("icon-chevron-right").is_some());
     assert!(cx.debug_bounds("icon-folder-open").is_none());
+
+    use_icon_pack("plain", cx);
+    let folder_icon = cx.debug_bounds("icon-folder").unwrap();
     let file_icon = cx.debug_bounds("icon-file").unwrap();
     assert_eq!(file_icon.left(), folder_icon.left());
+    assert!(cx.debug_bounds("icon-readme_dark").is_none());
+    assert_eq!(checked_icon_packs(cx), ["plain"]);
+    use_icon_pack("missing", cx);
+    assert!(error(&workspace, cx).is_some());
+    use_icon_pack("file-icons", cx);
+    assert_eq!(error(&workspace, cx), None);
+    assert!(cx.debug_bounds("icon-book").is_some());
     let window_width = cx.update(|window, _| window.viewport_size().width);
     assert_eq!(
         cx.debug_bounds("entry-0").unwrap().right(),
@@ -88,7 +104,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     );
 
     click("entry-0", cx);
-    assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);
+    assert_eq!(names(&workspace, cx), ["app", "main.rs", "README.md"]);
     assert!(cx.debug_bounds("icon-folder").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_some());
     let chevron = cx.debug_bounds("icon-chevron-down").unwrap();
@@ -104,21 +120,23 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(|_| None);
     cx.run_until_parked();
-    assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);
+    assert_eq!(names(&workspace, cx), ["app", "main.rs", "README.md"]);
 
     click("entry-0", cx);
-    assert_eq!(names(&workspace, cx), ["src", "README.md"]);
+    assert_eq!(names(&workspace, cx), ["app", "README.md"]);
 
-    fs::remove_dir_all(folder.path().join("src")).unwrap();
+    fs::remove_dir_all(folder.path().join("app")).unwrap();
     click("entry-0", cx);
     assert!(error(&workspace, cx).is_some());
 
     let long_folder = tempfile::tempdir().unwrap();
+    fs::create_dir(long_folder.path().join(".vscode")).unwrap();
     for index in 0..500 {
         fs::write(long_folder.path().join(format!("{index}.txt")), "").unwrap();
     }
     cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
     choose(&long_folder, cx);
+    assert!(cx.debug_bounds("icon-vs").is_some());
     let position = cx.debug_bounds("entry-0").unwrap().center();
     cx.simulate_event(ScrollEvent {
         position,
@@ -133,7 +151,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
 
     let repository = sample_folder();
     git(&repository, &["init"]);
-    git(&repository, &["add", "README.md", "src"]);
+    git(&repository, &["add", "README.md", "app"]);
     cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
     choose(&repository, cx);
     assert!(cx.debug_bounds("status-A").is_some());

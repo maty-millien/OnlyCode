@@ -1,5 +1,6 @@
 mod chat_sidebar;
 mod entry_icon;
+mod file_icon;
 mod file_view;
 mod highlighting;
 mod icon;
@@ -28,6 +29,7 @@ pub fn run(folder: Option<PathBuf>) {
 
 fn start(folder: Option<PathBuf>, cx: &mut App) {
     menu::init(cx);
+    file_icon::init(cx);
     open_main_window(folder, cx);
     cx.activate(true);
 }

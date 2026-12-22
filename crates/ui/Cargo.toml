@@ -9,6 +9,7 @@ futures.workspace = true
 gpui.workspace = true
 gpui_platform.workspace = true
 highlight.workspace = true
+icons.workspace = true
 project.workspace = true
 
 [dev-dependencies]

@@ -12,20 +12,32 @@ const WINDOW_BUTTONS_HEIGHT: Pixels = px(50.);
 const ACTIONS: [Action; 3] = [
     Action {
         label: "New chat",
-        icon: ("edit", include_bytes!("../icons/edit.svg")),
+        icon: (
+            "edit",
+            include_bytes!("../../../assets/icons/interface/edit.svg"),
+        ),
     },
     Action {
         label: "Search",
-        icon: ("search", include_bytes!("../icons/search.svg")),
+        icon: (
+            "search",
+            include_bytes!("../../../assets/icons/interface/search.svg"),
+        ),
     },
     Action {
         label: "Plugins",
-        icon: ("puzzle", include_bytes!("../icons/puzzle.svg")),
+        icon: (
+            "puzzle",
+            include_bytes!("../../../assets/icons/interface/puzzle.svg"),
+        ),
     },
 ];
 const SETTINGS: Action = Action {
     label: "Settings",
-    icon: ("settings", include_bytes!("../icons/settings.svg")),
+    icon: (
+        "settings",
+        include_bytes!("../../../assets/icons/interface/settings.svg"),
+    ),
 };
 
 struct Action {
