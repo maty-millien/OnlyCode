@@ -157,11 +157,18 @@ fn reports_git_changes() {
     git(&folder, &["commit", "-am", "second"]);
     git(&folder, &["checkout", "-b", "other"]);
     write("a.txt", "other");
+    write("both.txt", "other");
+    git(&folder, &["add", "both.txt"]);
     git(&folder, &["commit", "-am", "other"]);
     git(&folder, &["checkout", "-"]);
     write("a.txt", "main");
+    write("both.txt", "main");
+    git(&folder, &["add", "both.txt"]);
     git(&folder, &["commit", "-am", "main"]);
     assert!(!try_git(&folder, &["merge", "other"]));
     let conflict = ("a.txt", Some(Status::Conflicted));
     assert_eq!(statuses(&mut project)[3], conflict);
+    let added_twice = project.root().join("both.txt");
+    let changes = Changes::read(project.root());
+    assert_eq!(changes.status(&added_twice), Some(Status::Conflicted));
 }

@@ -2,13 +2,12 @@ mod menu;
 mod sidebar;
 mod status_badge;
 mod theme;
+mod window_options;
 mod workspace;
 
 use std::path::PathBuf;
 
-use gpui::{
-    App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions, point, px,
-};
+use gpui::{App, AppContext, Focusable, QuitMode, TaskExt};
 use gpui_platform::application;
 use workspace::Workspace;
 
@@ -25,15 +24,7 @@ fn start(folder: Option<PathBuf>, cx: &mut App) {
 }
 
 fn open_main_window(folder: Option<PathBuf>, cx: &mut App) {
-    let options = WindowOptions {
-        titlebar: Some(TitlebarOptions {
-            title: Some("OnlyCode".into()),
-            appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(20.), px(20.))),
-        }),
-        ..Default::default()
-    };
-    cx.open_window(options, |window, cx| {
+    cx.open_window(window_options::main_window(), |window, cx| {
         let workspace = cx.new(|cx| Workspace::new(folder, cx));
         workspace.focus_handle(cx).focus(window, cx);
         workspace
