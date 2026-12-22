@@ -1,0 +1,2 @@
+- After completing your task, always run `scripts/ci.sh`.
+- Don't write comments in code unless asked.
