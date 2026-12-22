@@ -3,5 +3,4 @@ exclude_re = [
     "replace main with",
     "replace run with",
     "in render_entry",
-    "replace marker",
 ]

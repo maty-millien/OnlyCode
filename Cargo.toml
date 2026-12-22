@@ -8,8 +8,12 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
+futures = "0.3"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+highlight = { path = "crates/highlight" }
 project = { path = "crates/project" }
+syntect = { version = "5.3", default-features = false, features = ["parsing", "regex-onig"] }
 tempfile = "3"
+two-face = { version = "0.5.3", default-features = false, features = ["syntect-onig"] }
 ui = { path = "crates/ui" }

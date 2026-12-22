@@ -1,14 +1,20 @@
 mod changes;
 
-use std::{fmt::Display, path::PathBuf};
+use std::{
+    fmt::Display,
+    path::{Path, PathBuf},
+};
 
 use gpui::{
-    App, Context, Div, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
+    App, Context, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
     UniformListScrollHandle, Window, div, prelude::*,
 };
-use project::Project;
+use project::{File, Project};
 
 use crate::{
+    chat_sidebar,
+    file_view::FileView,
+    island, main_area,
     menu::OpenFolder,
     sidebar::{self, ResizeSidebar},
     theme,
@@ -16,9 +22,11 @@ use crate::{
 
 pub struct Workspace {
     pub project: Option<Project>,
+    pub open_file: Option<FileView>,
+    selected_chat: usize,
     sidebar_width: Pixels,
     scroll: UniformListScrollHandle,
-    error: Option<String>,
+    pub error: Option<String>,
     focus_handle: FocusHandle,
 }
 
@@ -26,6 +34,8 @@ impl Workspace {
     pub fn new(folder: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let mut workspace = Self {
             project: None,
+            open_file: None,
+            selected_chat: 0,
             sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
             error: None,
@@ -38,11 +48,27 @@ impl Workspace {
         workspace
     }
 
-    pub fn toggle_directory(&mut self, index: usize, cx: &mut Context<Self>) {
-        if let Some(project) = &mut self.project {
-            let result = project.toggle_directory(index);
-            self.show_result(result, cx);
-        }
+    pub fn open_entry(&mut self, index: usize, cx: &mut Context<Self>) {
+        let Some(project) = &mut self.project else {
+            return;
+        };
+        let result = match project.entries().get(index) {
+            Some(entry) if !entry.is_directory => {
+                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file, cx)))
+            }
+            _ => project.toggle_directory(index),
+        };
+        self.show_result(result, cx);
+    }
+
+    pub fn is_open(&self, path: &Path) -> bool {
+        let open_file = self.open_file.as_ref();
+        open_file.is_some_and(|view| view.file.path == path)
+    }
+
+    pub fn select_chat(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.selected_chat = index;
+        cx.notify();
     }
 
     fn resize_sidebar(
@@ -53,7 +79,7 @@ impl Workspace {
     ) {
         let window_width = window.viewport_size().width;
         self.sidebar_width = sidebar::fit_width(
-            window_width - sidebar::MARGIN - drag.event.position.x,
+            window_width - island::MARGIN - drag.event.position.x,
             window_width,
         );
         cx.notify();
@@ -67,6 +93,7 @@ impl Workspace {
 
     fn show_project(&mut self, project: Project) {
         self.project = Some(project);
+        self.open_file = None;
         self.scroll = UniformListScrollHandle::new();
     }
 
@@ -75,7 +102,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn choose_folder(&mut self, _: &OpenFolder, _: &mut Window, cx: &mut Context<Self>) {
+    pub fn choose_folder(&mut self, _: &OpenFolder, _: &mut Window, cx: &mut Context<Self>) {
         let paths = cx.prompt_for_paths(PathPromptOptions {
             files: false,
             directories: true,
@@ -100,40 +127,6 @@ impl Workspace {
             Err(error) => self.show_result(Err(error), cx),
         }
     }
-
-    fn render_main_area(&self, cx: &mut Context<Self>) -> Div {
-        div()
-            .flex_1()
-            .min_w_0()
-            .flex()
-            .flex_col()
-            .items_center()
-            .justify_center()
-            .gap_3()
-            .when(self.project.is_none(), |area| {
-                area.child(render_open_button(cx))
-            })
-            .children(
-                self.error
-                    .clone()
-                    .map(|error| div().text_color(theme::error()).child(error)),
-            )
-    }
-}
-
-fn render_open_button(cx: &mut Context<Workspace>) -> impl IntoElement {
-    div()
-        .id("open-folder")
-        .debug_selector(|| "open-folder".into())
-        .px_4()
-        .py_2()
-        .rounded_md()
-        .border_1()
-        .border_color(theme::border())
-        .cursor_pointer()
-        .hover(|style| style.bg(theme::hover()))
-        .on_click(cx.listener(|this, _, window, cx| this.choose_folder(&OpenFolder, window, cx)))
-        .child("Open Folder")
 }
 
 impl Focusable for Workspace {
@@ -154,7 +147,8 @@ impl Render for Workspace {
             .bg(theme::background())
             .text_color(theme::text())
             .text_sm()
-            .child(self.render_main_area(cx))
+            .child(chat_sidebar::render(self.selected_chat, cx))
+            .child(main_area::render(self, cx))
             .children(
                 self.project
                     .as_ref()

@@ -1,6 +1,15 @@
+mod chat_sidebar;
+mod entry_icon;
+mod file_view;
+mod highlighting;
+mod icon;
+mod island;
+mod main_area;
 mod menu;
+mod mock_chats;
 mod sidebar;
 mod status_badge;
+mod tabs;
 mod theme;
 mod window_options;
 mod workspace;
