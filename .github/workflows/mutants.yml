@@ -15,16 +15,13 @@ env:
 jobs:
   mutants:
     name: Mutation tests
-    runs-on: macos-latest
+    runs-on: onlycode-linux
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: |
-          rustup toolchain install stable --profile minimal --no-self-update
-          rustup default stable
       - uses: taiki-e/install-action@cb21635faa06ceaf680d847699fdb2eecaf38b39 # v2.91.6
         with:
           tool: cargo-mutants
-      - run: cargo mutants --in-place --no-shuffle
+      - run: env -u CARGO_TARGET_DIR cargo mutants --jobs 4 --no-shuffle
