@@ -2,19 +2,19 @@ use gpui::{Rgba, rgb};
 use project::Status;
 
 pub fn background() -> Rgba {
-    rgb(0x1e1e1e)
+    rgb(0x181c26)
 }
 
 pub fn sidebar() -> Rgba {
-    rgb(0x252526)
+    rgb(0x1f2430)
 }
 
 pub fn border() -> Rgba {
-    rgb(0x3c3c3c)
+    rgb(0x363c4a)
 }
 
 pub fn hover() -> Rgba {
-    rgb(0x37373d)
+    rgb(0x2b3142)
 }
 
 pub fn text() -> Rgba {
@@ -32,3 +32,18 @@ pub fn status(status: Status) -> Rgba {
         Status::Conflicted => rgb(0xf07178),
     }
 }
+
+pub fn line_number() -> Rgba {
+    rgb(0x5c6475)
+}
+
+pub fn icon() -> Rgba {
+    rgb(0x9d9d9d)
+}
+
+#[cfg(target_os = "macos")]
+pub const CODE_FONT: &str = "Menlo";
+#[cfg(target_os = "windows")]
+pub const CODE_FONT: &str = "Consolas";
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+pub const CODE_FONT: &str = "DejaVu Sans Mono";

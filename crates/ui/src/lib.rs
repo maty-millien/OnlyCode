@@ -1,4 +1,11 @@
+mod chat_sidebar;
+mod entry_icon;
+mod file_view;
+mod icon;
+mod island;
+mod main_area;
 mod menu;
+mod mock_chats;
 mod sidebar;
 mod status_badge;
 mod theme;
@@ -7,7 +14,7 @@ mod workspace;
 use std::path::PathBuf;
 
 use gpui::{
-    App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions, point, px,
+    App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions, point, px, size,
 };
 use gpui_platform::application;
 use workspace::Workspace;
@@ -29,8 +36,9 @@ fn open_main_window(folder: Option<PathBuf>, cx: &mut App) {
         titlebar: Some(TitlebarOptions {
             title: Some("OnlyCode".into()),
             appears_transparent: cfg!(target_os = "macos"),
-            traffic_light_position: Some(point(px(20.), px(20.))),
+            traffic_light_position: Some(point(px(24.), px(22.))),
         }),
+        window_min_size: Some(size(px(660.), px(400.))),
         ..Default::default()
     };
     cx.open_window(options, |window, cx| {

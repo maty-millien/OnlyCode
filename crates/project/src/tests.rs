@@ -106,12 +106,26 @@ fn expands_linked_directories() {
 }
 
 #[test]
-fn reports_folders_it_cannot_read() {
+fn reports_what_it_cannot_read() {
     let folder = sample_folder();
     for name in ["B.txt", "missing"] {
         let error = Project::open(&folder.path().join(name)).err().unwrap();
         assert!(error.to_string().contains(name));
     }
+
+    let path = folder.path().join("a.txt");
+    fs::write(&path, "one\r\n\n\ttwo\n").unwrap();
+    assert_eq!(File::read(&path).unwrap().lines, ["one", "", "\ttwo"]);
+    fs::write(&path, vec![b'a'; file::MAX_SIZE as usize]).unwrap();
+    assert!(File::read(&path).is_ok());
+    let too_large = vec![b'a'; file::MAX_SIZE as usize + 1];
+    for (content, reason) in [(too_large, "5 MB"), (vec![0xff], "text file")] {
+        fs::write(&path, content).unwrap();
+        let error = File::read(&path).err().unwrap().to_string();
+        assert!(error.contains("a.txt") && error.contains(reason));
+    }
+    let error = File::read(folder.path()).err().unwrap();
+    assert!(error.to_string().contains("regular file"));
 
     let mut project = Project::open(folder.path()).unwrap();
     fs::remove_dir_all(folder.path().join("src")).unwrap();

@@ -4,5 +4,4 @@ exclude_re = [
     "replace run with",
     "in open_main_window",
     "in render_entry",
-    "replace marker",
 ]

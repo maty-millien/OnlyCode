@@ -1,5 +1,6 @@
 mod changes;
 mod directory;
+mod file;
 mod git;
 
 use std::{
@@ -9,6 +10,7 @@ use std::{
 
 pub use changes::{Changes, Status};
 pub use directory::Entry;
+pub use file::File;
 
 pub struct Project {
     root: PathBuf,
