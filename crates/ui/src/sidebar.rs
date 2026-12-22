@@ -23,7 +23,7 @@ pub fn render(
         .child(
             div()
                 .px_3()
-                .py_2()
+                .py_3()
                 .font_weight(gpui::FontWeight::BOLD)
                 .truncate()
                 .child(project.name()),

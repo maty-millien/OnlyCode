@@ -5,7 +5,9 @@ mod workspace;
 
 use std::path::PathBuf;
 
-use gpui::{App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions};
+use gpui::{
+    App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions, point, px,
+};
 use gpui_platform::application;
 use workspace::Workspace;
 
@@ -25,7 +27,8 @@ fn open_main_window(folder: Option<PathBuf>, cx: &mut App) {
     let options = WindowOptions {
         titlebar: Some(TitlebarOptions {
             title: Some("OnlyCode".into()),
-            ..Default::default()
+            appears_transparent: cfg!(target_os = "macos"),
+            traffic_light_position: Some(point(px(16.), px(16.))),
         }),
         ..Default::default()
     };
