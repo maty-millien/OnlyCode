@@ -1,19 +1,38 @@
-use gpui::{App, AppContext, Empty, QuitMode, TaskExt, TitlebarOptions, WindowOptions};
-use gpui_platform::application;
+mod menu;
+mod sidebar;
+mod theme;
+mod workspace;
 
-pub fn run() {
+use std::path::PathBuf;
+
+use gpui::{App, AppContext, Focusable, QuitMode, TaskExt, TitlebarOptions, WindowOptions};
+use gpui_platform::application;
+use workspace::Workspace;
+
+pub fn run(folder: Option<PathBuf>) {
     application()
         .with_quit_mode(QuitMode::LastWindowClosed)
-        .run(|cx: &mut App| {
-            let options = WindowOptions {
-                titlebar: Some(TitlebarOptions {
-                    title: Some("OnlyCode".into()),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            };
-            cx.open_window(options, |_, cx| cx.new(|_| Empty))
-                .detach_and_log_err(cx);
-            cx.activate(true);
-        });
+        .run(|cx| start(folder, cx));
+}
+
+fn start(folder: Option<PathBuf>, cx: &mut App) {
+    menu::init(cx);
+    open_main_window(folder, cx);
+    cx.activate(true);
+}
+
+fn open_main_window(folder: Option<PathBuf>, cx: &mut App) {
+    let options = WindowOptions {
+        titlebar: Some(TitlebarOptions {
+            title: Some("OnlyCode".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    cx.open_window(options, |window, cx| {
+        let workspace = cx.new(|cx| Workspace::new(folder, cx));
+        workspace.focus_handle(cx).focus(window, cx);
+        workspace
+    })
+    .detach_and_log_err(cx);
 }

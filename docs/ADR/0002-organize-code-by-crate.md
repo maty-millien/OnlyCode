@@ -15,7 +15,7 @@ Use a Cargo workspace with one crate per responsibility, under `crates/`. Create
 |---|---|---|
 | `onlycode` | The binary. Starts the app and connects the other crates. | Exists |
 | `ui` | Everything on screen: window, panels, chat, editor, diffs, file tree and terminal view. The only crate that depends on GPUI. | Exists |
-| `project` | The open folder: files, unsaved edits, file watching, search and git. | Planned |
+| `project` | The open folder: files, unsaved edits, file watching, search and git. | Exists |
 | `agent` | AI sessions: talking to agents, streaming their replies and asking for permissions. | Planned |
 | `terminal` | Running shells and processes, and keeping their output. Drawing them belongs to `ui`. | Planned |
 

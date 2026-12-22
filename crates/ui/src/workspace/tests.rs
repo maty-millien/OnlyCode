@@ -1,0 +1,103 @@
+use std::fs;
+
+use gpui::{
+    Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+};
+use tempfile::TempDir;
+
+use super::*;
+use crate::menu;
+
+fn sample_folder() -> TempDir {
+    let folder = tempfile::tempdir().unwrap();
+    fs::create_dir(folder.path().join("src")).unwrap();
+    fs::write(folder.path().join("src/main.rs"), "").unwrap();
+    fs::write(folder.path().join("README.md"), "").unwrap();
+    folder
+}
+
+fn open_window(
+    folder: Option<PathBuf>,
+    cx: &mut TestAppContext,
+) -> (Entity<Workspace>, VisualTestContext) {
+    cx.update(|cx| crate::start(folder, cx));
+    cx.run_until_parked();
+    let window = cx.windows().last().unwrap().downcast().unwrap();
+    let workspace = window.root(cx).unwrap();
+    (workspace, VisualTestContext::from_window(window.into(), cx))
+}
+
+fn click(selector: &'static str, cx: &mut VisualTestContext) {
+    let bounds = cx.debug_bounds(selector).unwrap();
+    cx.simulate_click(bounds.center(), Modifiers::default());
+    cx.run_until_parked();
+}
+
+fn choose(folder: &TempDir, cx: &mut VisualTestContext) {
+    cx.simulate_path_prompt_response(|_| Some(vec![folder.path().into()]));
+    cx.run_until_parked();
+}
+
+fn names(workspace: &Entity<Workspace>, cx: &VisualTestContext) -> Vec<String> {
+    workspace.read_with(cx, |workspace, _| {
+        let entries = workspace.project.as_ref().map_or(&[][..], Project::entries);
+        entries.iter().map(|entry| entry.name.clone()).collect()
+    })
+}
+
+fn error(workspace: &Entity<Workspace>, cx: &VisualTestContext) -> Option<String> {
+    workspace.read_with(cx, |workspace, _| workspace.error.clone())
+}
+
+#[gpui::test]
+fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
+    let folder = sample_folder();
+    let (workspace, window) = open_window(Some("/missing-folder".into()), cx);
+    assert!(error(&workspace, &window).is_some());
+
+    let (workspace, mut window) = open_window(None, cx);
+    let cx = &mut window;
+    let failure = Err(std::io::Error::other("no file picker").into());
+    workspace.update(cx, |workspace, cx| workspace.open_choice(failure, cx));
+    assert_eq!(error(&workspace, cx).as_deref(), Some("no file picker"));
+
+    click("open-folder", cx);
+    choose(&folder, cx);
+    assert_eq!(error(&workspace, cx), None);
+    assert!(cx.debug_bounds("open-folder").is_none());
+    assert_eq!(names(&workspace, cx), ["src", "README.md"]);
+
+    click("entry-0", cx);
+    assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);
+
+    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    assert!(cx.did_prompt_for_paths());
+    cx.simulate_path_prompt_response(|_| None);
+    cx.run_until_parked();
+    assert_eq!(names(&workspace, cx), ["src", "main.rs", "README.md"]);
+
+    click("entry-0", cx);
+    assert_eq!(names(&workspace, cx), ["src", "README.md"]);
+
+    fs::remove_dir_all(folder.path().join("src")).unwrap();
+    click("entry-0", cx);
+    assert!(error(&workspace, cx).is_some());
+
+    let long_folder = tempfile::tempdir().unwrap();
+    for index in 0..500 {
+        fs::write(long_folder.path().join(format!("{index}.txt")), "").unwrap();
+    }
+    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    choose(&long_folder, cx);
+    let position = cx.debug_bounds("entry-0").unwrap().center();
+    cx.simulate_event(ScrollEvent {
+        position,
+        delta: ScrollDelta::Pixels(point(px(0.), px(-3000.))),
+        ..Default::default()
+    });
+    assert!(cx.debug_bounds("entry-0").is_none());
+
+    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    choose(&long_folder, cx);
+    assert!(cx.debug_bounds("entry-0").is_some());
+}

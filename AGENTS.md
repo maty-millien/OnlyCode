@@ -2,3 +2,6 @@
 - Don't write comments. Put your architectural decisions in ADRs, in `docs/ADR`.
 - A file should not exceed 200 lines.
 - A function should have a single responsibility.
+- Keep tests in a separate file from the source code.
+- To add a test, find the most similar existing test and extend it. Only create a new test when no existing test can be extended.
+- Test all behavior that can be meaningfully tested. Use the coverage report to find what you missed, but never write a test only to raise coverage: every test must be able to fail when the behavior breaks. Leave code that cannot be meaningfully tested uncovered.
