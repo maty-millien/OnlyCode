@@ -56,6 +56,12 @@ impl Project {
         &self.entries
     }
 
+    pub fn descendant_count(&self, index: usize) -> usize {
+        let depth = self.entries[index].depth;
+        let following = self.entries[index + 1..].iter();
+        following.take_while(|entry| entry.depth > depth).count()
+    }
+
     pub fn toggle_directory(&mut self, index: usize) -> io::Result<()> {
         match self.entries.get(index) {
             Some(entry) if entry.is_expanded => self.collapse(index),
@@ -74,12 +80,8 @@ impl Project {
     }
 
     fn collapse(&mut self, index: usize) {
-        let depth = self.entries[index].depth;
         let first_child = index + 1;
-        let child_count = self.entries[first_child..]
-            .iter()
-            .take_while(|entry| entry.depth > depth)
-            .count();
+        let child_count = self.descendant_count(index);
         self.entries.drain(first_child..first_child + child_count);
         self.entries[index].is_expanded = false;
     }

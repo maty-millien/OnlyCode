@@ -1,10 +1,10 @@
-use gpui::{Context, Empty, Pixels, UniformListScrollHandle, div, prelude::*, px, uniform_list};
-use project::{Entry, Project, Status};
+use gpui::{Context, Empty, Pixels, UniformListScrollHandle, div, prelude::*, px};
+use project::Project;
 
 use crate::{
-    chat_sidebar, entry_icon, icon,
+    chat_sidebar, entry_list,
     island::{self, MARGIN},
-    theme,
+    reveal::Frame,
     workspace::Workspace,
 };
 
@@ -12,10 +12,7 @@ pub const DEFAULT_WIDTH: Pixels = px(260.);
 const MIN_WIDTH: Pixels = px(160.);
 const MIN_MAIN_AREA_WIDTH: Pixels = px(200.);
 const RESIZE_HANDLE_WIDTH: Pixels = px(12.);
-const PADDING: Pixels = px(20.);
-const CHEVRON_INSET: Pixels = px(4.);
-const INDENT: Pixels = px(20.);
-const GUIDE_WIDTH: Pixels = px(1.);
+pub const PADDING: Pixels = px(20.);
 
 pub struct ResizeSidebar;
 
@@ -28,6 +25,7 @@ pub fn fit_width(width: Pixels, window_width: Pixels) -> Pixels {
 pub fn render(
     project: &Project,
     width: Pixels,
+    frame: Frame,
     scroll: &UniformListScrollHandle,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
@@ -46,7 +44,12 @@ pub fn render(
                 .truncate()
                 .child(project.name()),
         )
-        .child(render_entries(project.entries().len(), scroll, cx))
+        .child(entry_list::render(
+            project.entries().len(),
+            frame,
+            scroll,
+            cx,
+        ))
         .child(render_resize_handle())
 }
 
@@ -62,98 +65,4 @@ fn render_resize_handle() -> impl IntoElement {
         .occlude()
         .cursor_col_resize()
         .on_drag(ResizeSidebar, |_, _, _, cx| cx.new(|_| Empty))
-}
-
-fn render_entries(
-    count: usize,
-    scroll: &UniformListScrollHandle,
-    cx: &mut Context<Workspace>,
-) -> impl IntoElement + use<> {
-    uniform_list(
-        "files",
-        count,
-        cx.processor(|workspace, range: std::ops::Range<usize>, _, cx| {
-            let Some(project) = &workspace.project else {
-                return Vec::new();
-            };
-            let visible = project.entries().iter().enumerate();
-            visible
-                .skip(range.start)
-                .take(range.len())
-                .map(|(index, entry)| {
-                    let is_open = workspace.is_open(&entry.path);
-                    render_entry(index, entry, project.status(entry), is_open, cx)
-                })
-                .collect()
-        }),
-    )
-    .track_scroll(scroll)
-    .flex_1()
-}
-
-fn render_entry(
-    index: usize,
-    entry: &Entry,
-    status: Option<Status>,
-    is_open: bool,
-    cx: &mut Context<Workspace>,
-) -> impl IntoElement + use<> {
-    div()
-        .id(index)
-        .debug_selector(|| format!("entry-{index}"))
-        .relative()
-        .w_full()
-        .flex()
-        .items_center()
-        .py_0p5()
-        .pr(PADDING)
-        .pl(entry_left(entry.depth))
-        .hover(|style| style.bg(theme::hover()))
-        .cursor_pointer()
-        .when(is_open, |row| row.bg(theme::hover()))
-        .on_click(cx.listener(move |this, _, _, cx| this.open_entry(index, cx)))
-        .children((0..entry.depth).map(|level| render_guide(index, level)))
-        .child(render_chevron_slot(entry))
-        .child(
-            div()
-                .flex_none()
-                .mr_2()
-                .child(entry_icon::render(entry, cx)),
-        )
-        .child(render_name(index, entry, status))
-}
-
-fn render_name(index: usize, entry: &Entry, status: Option<Status>) -> impl IntoElement + use<> {
-    div()
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .when_some(status, |name, status| {
-            name.debug_selector(|| format!("status-{index}-{status:?}"))
-                .text_color(theme::status(status))
-        })
-        .child(entry.name.clone())
-}
-
-fn entry_left(depth: usize) -> Pixels {
-    PADDING - CHEVRON_INSET + INDENT * depth as f32
-}
-
-fn render_chevron_slot(entry: &Entry) -> impl IntoElement + use<> {
-    div().w(INDENT).flex_none().children(
-        entry
-            .is_directory
-            .then(|| entry_icon::render_chevron(entry.is_expanded)),
-    )
-}
-
-fn render_guide(index: usize, level: usize) -> impl IntoElement {
-    div()
-        .debug_selector(|| format!("guide-{index}-{level}"))
-        .absolute()
-        .top_0()
-        .left(entry_left(level) + (icon::SIZE - GUIDE_WIDTH) / 2.)
-        .w(GUIDE_WIDTH)
-        .h_full()
-        .bg(theme::border())
 }
