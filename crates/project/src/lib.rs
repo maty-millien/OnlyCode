@@ -1,0 +1,63 @@
+mod directory;
+
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+
+pub use directory::Entry;
+
+pub struct Project {
+    root: PathBuf,
+    entries: Vec<Entry>,
+}
+
+impl Project {
+    pub fn open(path: &Path) -> io::Result<Self> {
+        let root = path
+            .canonicalize()
+            .map_err(|error| directory::cannot_read(path, error))?;
+        let entries = directory::read(&root, 0)?;
+        Ok(Self { root, entries })
+    }
+
+    pub fn name(&self) -> String {
+        let name = self.root.file_name().unwrap_or(self.root.as_os_str());
+        name.to_string_lossy().into_owned()
+    }
+
+    pub fn entries(&self) -> &[Entry] {
+        &self.entries
+    }
+
+    pub fn toggle_directory(&mut self, index: usize) -> io::Result<()> {
+        match self.entries.get(index) {
+            Some(entry) if entry.is_expanded => self.collapse(index),
+            Some(entry) if entry.is_directory => self.expand(index)?,
+            _ => {}
+        }
+        Ok(())
+    }
+
+    fn expand(&mut self, index: usize) -> io::Result<()> {
+        let entry = &mut self.entries[index];
+        let children = directory::read(&entry.path, entry.depth + 1)?;
+        entry.is_expanded = true;
+        self.entries.splice(index + 1..index + 1, children);
+        Ok(())
+    }
+
+    fn collapse(&mut self, index: usize) {
+        let depth = self.entries[index].depth;
+        let first_child = index + 1;
+        let child_count = self.entries[first_child..]
+            .iter()
+            .take_while(|entry| entry.depth > depth)
+            .count();
+        self.entries.drain(first_child..first_child + child_count);
+        self.entries[index].is_expanded = false;
+    }
+}
+
+#[cfg(test)]
+mod tests;
