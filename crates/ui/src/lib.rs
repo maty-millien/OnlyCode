@@ -9,7 +9,6 @@ mod main_area;
 mod menu;
 mod mock_chats;
 mod sidebar;
-mod status_badge;
 mod tabs;
 mod theme;
 mod window_options;
