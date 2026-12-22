@@ -1,15 +1,20 @@
 use std::{fmt::Display, path::PathBuf};
 
 use gpui::{
-    App, Context, Div, FocusHandle, Focusable, PathPromptOptions, UniformListScrollHandle, Window,
-    div, prelude::*,
+    App, Context, Div, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
+    UniformListScrollHandle, Window, div, prelude::*,
 };
 use project::Project;
 
-use crate::{menu::OpenFolder, sidebar, theme};
+use crate::{
+    menu::OpenFolder,
+    sidebar::{self, ResizeSidebar},
+    theme,
+};
 
 pub struct Workspace {
     pub project: Option<Project>,
+    sidebar_width: Pixels,
     scroll: UniformListScrollHandle,
     error: Option<String>,
     focus_handle: FocusHandle,
@@ -19,6 +24,7 @@ impl Workspace {
     pub fn new(folder: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let mut workspace = Self {
             project: None,
+            sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
             error: None,
             focus_handle: cx.focus_handle(),
@@ -34,6 +40,17 @@ impl Workspace {
             let result = project.toggle_directory(index);
             self.show_result(result, cx);
         }
+    }
+
+    fn resize_sidebar(
+        &mut self,
+        drag: &DragMoveEvent<ResizeSidebar>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let window_width = window.viewport_size().width;
+        self.sidebar_width = sidebar::fit_width(window_width - drag.event.position.x, window_width);
+        cx.notify();
     }
 
     fn open_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
@@ -119,12 +136,14 @@ impl Focusable for Workspace {
 }
 
 impl Render for Workspace {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let sidebar_width = sidebar::fit_width(self.sidebar_width, window.viewport_size().width);
         div()
             .size_full()
             .flex()
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
+            .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())
             .text_sm()
@@ -132,7 +151,7 @@ impl Render for Workspace {
             .children(
                 self.project
                     .as_ref()
-                    .map(|project| sidebar::render(project, &self.scroll, cx)),
+                    .map(|project| sidebar::render(project, sidebar_width, &self.scroll, cx)),
             )
     }
 }

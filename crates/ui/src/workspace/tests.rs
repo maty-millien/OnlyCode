@@ -1,7 +1,8 @@
 use std::fs;
 
 use gpui::{
-    Entity, Modifiers, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    Entity, Modifiers, MouseButton, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    point, px, size,
 };
 use tempfile::TempDir;
 
@@ -31,6 +32,21 @@ fn click(selector: &'static str, cx: &mut VisualTestContext) {
     let bounds = cx.debug_bounds(selector).unwrap();
     cx.simulate_click(bounds.center(), Modifiers::default());
     cx.run_until_parked();
+}
+
+fn drag_sidebar_to(x: Pixels, cx: &mut VisualTestContext) {
+    let start = cx.debug_bounds("resize-sidebar").unwrap().center();
+    let none = Modifiers::default();
+    cx.simulate_mouse_down(start, MouseButton::Left, none);
+    for x in [start.x - px(10.), x] {
+        cx.simulate_mouse_move(point(x, start.y), MouseButton::Left, none);
+    }
+    cx.simulate_mouse_up(point(x, start.y), MouseButton::Left, none);
+    cx.simulate_mouse_move(point(px(500.), start.y), None, none);
+}
+
+fn sidebar_width(cx: &mut VisualTestContext) -> Pixels {
+    cx.debug_bounds("sidebar").unwrap().size.width
 }
 
 fn choose(folder: &TempDir, cx: &mut VisualTestContext) {
@@ -68,6 +84,21 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert_eq!(names(&workspace, cx), ["src", "README.md"]);
     let window_width = cx.update(|window, _| window.viewport_size().width);
     assert_eq!(cx.debug_bounds("entry-0").unwrap().right(), window_width);
+
+    assert_eq!(sidebar_width(cx), sidebar::DEFAULT_WIDTH);
+    let handle = cx.debug_bounds("resize-sidebar").unwrap();
+    let sidebar_edge = cx.debug_bounds("sidebar").unwrap().left();
+    assert_eq!(handle.center().x, sidebar_edge);
+    drag_sidebar_to(window_width - px(400.), cx);
+    assert_eq!(sidebar_width(cx), px(400.));
+    drag_sidebar_to(window_width - px(20.), cx);
+    assert_eq!(sidebar_width(cx), px(160.));
+    drag_sidebar_to(px(10.), cx);
+    assert_eq!(sidebar_width(cx), window_width - px(200.));
+    cx.simulate_resize(size(px(800.), px(600.)));
+    cx.run_until_parked();
+    assert_eq!(sidebar_width(cx), px(600.));
+    let window_width = px(800.);
 
     let long_failure = Err(std::io::Error::other("long error ".repeat(100)).into());
     workspace.update(cx, |workspace, cx| workspace.open_choice(long_failure, cx));

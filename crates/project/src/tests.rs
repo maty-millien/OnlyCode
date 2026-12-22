@@ -1,5 +1,5 @@
 use super::*;
-use std::fs;
+use std::{fs, process::Command};
 use tempfile::TempDir;
 
 fn sample_folder() -> TempDir {
@@ -16,6 +16,12 @@ fn sample_folder() -> TempDir {
         fs::write(folder.path().join(file), "").unwrap();
     }
     folder
+}
+
+fn git(folder: &TempDir, arguments: &[&str]) {
+    let mut command = Command::new("git");
+    command.arg("-C").arg(folder.path()).args(arguments);
+    assert!(command.output().unwrap().status.success());
 }
 
 fn names(project: &Project) -> Vec<(&str, usize)> {
@@ -53,6 +59,21 @@ fn lists_and_toggles_entries() {
 
     let source = Project::open(&folder.path().join("src/ui/..")).unwrap();
     assert_eq!(source.name(), "src");
+
+    git(&folder, &["init"]);
+    git(&folder, &["add", "a.txt", "src/ui/mod.rs"]);
+    let mut project = Project::open(folder.path()).unwrap();
+    assert_eq!(names(&project), [("src", 0), ("a.txt", 0)]);
+    project.toggle_directory(0).unwrap();
+    assert_eq!(names(&project), [("src", 0), ("ui", 1), ("a.txt", 0)]);
+
+    git(&folder, &["add", "src/main.rs"]);
+    project.toggle_directory(0).unwrap();
+    project.toggle_directory(0).unwrap();
+    assert_eq!(
+        names(&project),
+        [("src", 0), ("ui", 1), ("main.rs", 1), ("a.txt", 0)]
+    );
 }
 
 #[cfg(unix)]

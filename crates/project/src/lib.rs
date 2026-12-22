@@ -1,4 +1,5 @@
 mod directory;
+mod git;
 
 use std::{
     io,

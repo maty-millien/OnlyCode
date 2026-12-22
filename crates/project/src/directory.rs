@@ -4,6 +4,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::git;
+
 const HIDDEN_NAMES: [&str; 2] = [".git", ".DS_Store"];
 
 pub struct Entry {
@@ -28,11 +30,14 @@ impl Entry {
 }
 
 pub fn read(path: &Path, depth: usize) -> io::Result<Vec<Entry>> {
-    fs::read_dir(path)
+    let mut entries = fs::read_dir(path)
         .map_err(|error| cannot_read(path, error))?
         .map(|item| item.map(|item| Entry::new(&item, depth)))
-        .collect::<io::Result<Vec<_>>>()
-        .map(arrange)
+        .collect::<io::Result<Vec<_>>>()?;
+    if let Some(tracked) = git::tracked_names(path) {
+        entries.retain(|entry| tracked.contains(&entry.name));
+    }
+    Ok(arrange(entries))
 }
 
 pub fn cannot_read(path: &Path, error: io::Error) -> io::Error {
