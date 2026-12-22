@@ -12,6 +12,7 @@ use crate::{
 
 impl Workspace {
     pub fn open_entry(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.dismiss_full_name(cx);
         if let Some(reveal) = self.reveal.as_mut().filter(|it| it.folder == index) {
             reveal.reverse(cx.background_executor().now());
             cx.notify();
@@ -80,6 +81,7 @@ impl Workspace {
             return Some(index);
         };
         if reveal.is_closing() {
+            self.full_name = None;
             self.toggle_directory(reveal.folder).ok();
         }
         reveal.index_once_finished(index)

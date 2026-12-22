@@ -1,22 +1,26 @@
 mod changes;
 mod entries;
+mod names;
 
 use std::{
     fmt::Display,
     path::{Path, PathBuf},
+    time::Instant,
 };
 
 use gpui::{
     App, Context, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
     UniformListScrollHandle, Window, div, prelude::*,
 };
+use names::FullName;
+pub use names::Part;
 use project::Project;
 
 use crate::{
     chat_sidebar, file_icon,
     file_view::FileView,
     island, main_area,
-    menu::{OpenFolder, UseIconPack},
+    menu::{HideFullName, OpenFolder, UseIconPack},
     reveal::Reveal,
     sidebar::{self, ResizeSidebar},
     theme,
@@ -29,6 +33,8 @@ pub struct Workspace {
     sidebar_width: Pixels,
     scroll: UniformListScrollHandle,
     reveal: Option<Reveal>,
+    full_name: Option<FullName>,
+    full_name_hidden_at: Option<Instant>,
     pub error: Option<String>,
     focus_handle: FocusHandle,
 }
@@ -42,6 +48,8 @@ impl Workspace {
             sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
             reveal: None,
+            full_name: None,
+            full_name_hidden_at: None,
             error: None,
             focus_handle: cx.focus_handle(),
         };
@@ -87,6 +95,7 @@ impl Workspace {
         self.open_file = None;
         self.scroll = UniformListScrollHandle::new();
         self.reveal = None;
+        self.full_name = None;
     }
 
     fn show_result<E: Display>(&mut self, result: Result<(), E>, cx: &mut Context<Self>) {
@@ -142,6 +151,7 @@ impl Render for Workspace {
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
             .on_action(cx.listener(Self::use_icon_pack))
+            .on_action(cx.listener(|this, _: &HideFullName, _, cx| this.dismiss_full_name(cx)))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())

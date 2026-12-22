@@ -32,6 +32,11 @@ pub fn click(selector: &'static str, cx: &mut VisualTestContext) {
     next_frame(Duration::from_millis(200), cx);
 }
 
+pub fn hover(position: gpui::Point<Pixels>, cx: &mut VisualTestContext) {
+    cx.simulate_mouse_move(position, None, Modifiers::default());
+    cx.run_until_parked();
+}
+
 pub fn next_frame(delay: Duration, cx: &mut VisualTestContext) -> usize {
     cx.executor().advance_clock(delay);
     let count = cx.update(|window, cx| window.simulate_next_frame(cx));

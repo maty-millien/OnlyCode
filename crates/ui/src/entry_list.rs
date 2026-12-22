@@ -1,13 +1,22 @@
 use std::ops::Range;
 
-use gpui::{Context, Div, Pixels, UniformListScrollHandle, div, prelude::*, px, uniform_list};
+use gpui::{
+    Context, Div, Pixels, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+};
 use project::{Entry, Status};
 
-use crate::{entry_icon, icon, reveal::Frame, sidebar::PADDING, theme, workspace::Workspace};
+use crate::{
+    entry_icon, entry_name, icon,
+    reveal::Frame,
+    sidebar::PADDING,
+    theme,
+    workspace::{Part, Workspace},
+};
 
 pub const ROW_HEIGHT: Pixels = px(26.5);
 const CHEVRON_INSET: Pixels = px(4.);
 const INDENT: Pixels = px(20.);
+const NAME_GAP: Pixels = px(8.);
 const GUIDE_WIDTH: Pixels = px(1.);
 
 pub fn render(
@@ -68,8 +77,7 @@ fn render_row(
 ) -> Option<impl IntoElement + use<>> {
     let project = workspace.project.as_ref()?;
     let entry = project.entries().get(index)?;
-    let is_open = workspace.is_open(&entry.path);
-    let row = render_entry(index, entry, project.status(entry), is_open, frame, cx);
+    let row = render_entry(index, entry, project.status(entry), workspace, frame, cx);
     Some(row.opacity(frame.opacity(index)))
 }
 
@@ -77,11 +85,13 @@ fn render_entry(
     index: usize,
     entry: &Entry,
     status: Option<Status>,
-    is_open: bool,
+    workspace: &Workspace,
     frame: Frame,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + Styled + use<> {
+    let is_open = workspace.is_open(&entry.path);
     let is_expanded = frame.is_expanded(index, entry.is_expanded);
+    let full_name = workspace.visible_full_name(index);
     div()
         .id(index)
         .debug_selector(|| format!("entry-{index}"))
@@ -94,8 +104,11 @@ fn render_entry(
         .pl(entry_left(entry.depth))
         .hover(|style| style.bg(theme::hover()))
         .cursor_pointer()
-        .when(is_open, |row| row.bg(theme::hover()))
+        .when(is_open || full_name.is_some(), |row| row.bg(theme::hover()))
         .on_click(cx.listener(move |this, _, _, cx| this.open_entry(index, cx)))
+        .on_hover(cx.listener(move |this, is_hovered: &bool, window, cx| {
+            this.hover_name(index, Part::Row, *is_hovered, window, cx);
+        }))
         .children((0..entry.depth).map(|level| render_guide(index, level)))
         .child(render_chevron_slot(
             entry,
@@ -104,22 +117,20 @@ fn render_entry(
         .child(
             div()
                 .flex_none()
-                .mr_2()
+                .mr(NAME_GAP)
                 .child(entry_icon::render(entry, is_expanded, cx)),
         )
-        .child(render_name(index, entry, status))
+        .child(entry_name::render(index, &entry.name, status))
+        .children(
+            full_name.map(|max_width| {
+                entry_name::render_full(index, &entry.name, status, max_width, cx)
+            }),
+        )
 }
 
-fn render_name(index: usize, entry: &Entry, status: Option<Status>) -> impl IntoElement + use<> {
-    div()
-        .flex_1()
-        .min_w_0()
-        .truncate()
-        .when_some(status, |name, status| {
-            name.debug_selector(|| format!("status-{index}-{status:?}"))
-                .text_color(theme::status(status))
-        })
-        .child(entry.name.clone())
+pub fn fitting_width(entry: &Entry, window: &Window) -> Pixels {
+    let name_left = entry_left(entry.depth) + INDENT + icon::SIZE + NAME_GAP;
+    name_left + entry_name::width(&entry.name, window) + PADDING
 }
 
 fn entry_left(depth: usize) -> Pixels {

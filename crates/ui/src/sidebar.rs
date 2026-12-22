@@ -1,4 +1,4 @@
-use gpui::{Context, Empty, Pixels, UniformListScrollHandle, div, prelude::*, px};
+use gpui::{ClickEvent, Context, Empty, Pixels, UniformListScrollHandle, div, prelude::*, px};
 use project::Project;
 
 use crate::{
@@ -33,6 +33,7 @@ pub fn render(
         .w(width)
         .flex_none()
         .debug_selector(|| "sidebar".into())
+        .on_scroll(cx.listener(|this, _, _, cx| this.reset_full_name(cx)))
         .mr(MARGIN)
         .pb_4()
         .child(
@@ -50,10 +51,10 @@ pub fn render(
             scroll,
             cx,
         ))
-        .child(render_resize_handle())
+        .child(render_resize_handle(cx))
 }
 
-fn render_resize_handle() -> impl IntoElement {
+fn render_resize_handle(cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
     div()
         .id("resize-sidebar")
         .debug_selector(|| "resize-sidebar".into())
@@ -64,5 +65,10 @@ fn render_resize_handle() -> impl IntoElement {
         .w(RESIZE_HANDLE_WIDTH)
         .occlude()
         .cursor_col_resize()
+        .on_click(cx.listener(|this, event: &ClickEvent, window, cx| {
+            if event.click_count() == 2 {
+                this.fit_sidebar(window, cx);
+            }
+        }))
         .on_drag(ResizeSidebar, |_, _, _, cx| cx.new(|_| Empty))
 }

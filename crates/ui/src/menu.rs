@@ -3,7 +3,7 @@ use icons::IconPack;
 
 use crate::file_icon;
 
-actions!(onlycode, [OpenFolder, Quit]);
+actions!(onlycode, [HideFullName, OpenFolder, Quit]);
 
 #[derive(Clone, PartialEq, Action)]
 #[action(namespace = onlycode, no_json)]
@@ -25,6 +25,7 @@ pub fn init(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
     cx.bind_keys([
         KeyBinding::new(OPEN_FOLDER_KEY, OpenFolder, None),
+        KeyBinding::new("escape", HideFullName, None),
         KeyBinding::new(QUIT_KEY, Quit, None),
     ]);
 }
