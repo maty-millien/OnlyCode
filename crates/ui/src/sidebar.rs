@@ -4,7 +4,7 @@ use project::{Entry, Project, Status};
 use crate::{
     chat_sidebar, entry_icon, icon,
     island::{self, MARGIN},
-    status_badge, theme,
+    theme,
     workspace::Workspace,
 };
 
@@ -120,21 +120,19 @@ fn render_entry(
                 .mr_2()
                 .child(entry_icon::render(entry, cx)),
         )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .when_some(status.filter(|_| !entry.is_directory), |name, status| {
-                    name.text_color(theme::status(status))
-                })
-                .child(entry.name.clone()),
-        )
-        .children(
-            status
-                .filter(|_| !entry.is_expanded)
-                .map(|status| status_badge::render(status, entry.is_directory).ml_2()),
-        )
+        .child(render_name(index, entry, status))
+}
+
+fn render_name(index: usize, entry: &Entry, status: Option<Status>) -> impl IntoElement + use<> {
+    div()
+        .flex_1()
+        .min_w_0()
+        .truncate()
+        .when_some(status, |name, status| {
+            name.debug_selector(|| format!("status-{index}-{status:?}"))
+                .text_color(theme::status(status))
+        })
+        .child(entry.name.clone())
 }
 
 fn entry_left(depth: usize) -> Pixels {

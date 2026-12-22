@@ -154,23 +154,25 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     git(&repository, &["add", "README.md", "app"]);
     cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
     choose(&repository, cx);
-    assert!(cx.debug_bounds("status-A").is_some());
-    assert!(cx.debug_bounds("status-dot").is_some());
+    assert!(cx.debug_bounds("status-0-Added").is_some());
+    assert!(cx.debug_bounds("status-1-Added").is_some());
     click("entry-0", cx);
-    assert!(cx.debug_bounds("status-dot").is_none());
+    assert!(cx.debug_bounds("status-0-Added").is_some());
     click("entry-0", cx);
-    assert!(cx.debug_bounds("status-dot").is_some());
 
     let identity = ["-c", "user.name=a", "-c", "user.email=a"];
     let commit = ["-c", "commit.gpgsign=false", "commit", "-m", "first"];
     git(&repository, &[&identity[..], &commit[..]].concat());
     refresh_changes(cx);
-    assert!(cx.debug_bounds("status-A").is_none());
-    assert!(cx.debug_bounds("status-dot").is_none());
+    assert!(cx.debug_bounds("status-0-Added").is_none());
+    assert!(cx.debug_bounds("status-1-Added").is_none());
 
     fs::write(repository.path().join("README.md"), "edited").unwrap();
+    fs::write(repository.path().join("app/main.rs"), "edited").unwrap();
     refresh_changes(cx);
-    assert!(cx.debug_bounds("status-M").is_some());
+    assert!(cx.debug_bounds("status-1-Modified").is_some());
+
+    assert!(cx.debug_bounds("status-0-Modified").is_some());
 
     assert!(cx.debug_bounds("file-view").is_none());
     click("entry-1", cx);
