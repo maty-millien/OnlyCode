@@ -1,12 +1,13 @@
 use std::ops::Range;
 
 use gpui::{
-    Context, Div, Pixels, UniformListScrollHandle, Window, div, prelude::*, px, uniform_list,
+    Context, Div, Pixels, Stateful, UniformListScrollHandle, Window, div, prelude::*, px,
+    uniform_list,
 };
 use project::{Entry, Status};
 
 use crate::{
-    entry_icon, entry_name, file_icon, icon,
+    entry_icon, entry_name, file_icon,
     reveal::Frame,
     sidebar::PADDING,
     theme,
@@ -14,10 +15,10 @@ use crate::{
 };
 
 pub const ROW_HEIGHT: Pixels = px(26.5);
-const CHEVRON_INSET: Pixels = px(4.);
 const INDENT: Pixels = px(20.);
 const NAME_GAP: Pixels = px(8.);
 const GUIDE_WIDTH: Pixels = px(1.);
+const GUIDE_GAP: Pixels = px(4.);
 
 pub fn render(
     count: usize,
@@ -77,7 +78,9 @@ fn render_row(
 ) -> Option<impl IntoElement + use<>> {
     let project = workspace.project.as_ref()?;
     let entry = project.entries().get(index)?;
+    let guides = render_guides(index, project.entries());
     let row = render_entry(index, entry, project.status(entry), workspace, frame, cx);
+    let row = row.children(guides);
     Some(row.opacity(frame.opacity(index)))
 }
 
@@ -88,7 +91,7 @@ fn render_entry(
     workspace: &Workspace,
     frame: Frame,
     cx: &mut Context<Workspace>,
-) -> impl IntoElement + Styled + use<> {
+) -> Stateful<Div> {
     let is_open = workspace.is_open(&entry.path);
     let is_expanded = frame.is_expanded(index, entry.is_expanded);
     let full_name = workspace.visible_full_name(index);
@@ -109,11 +112,6 @@ fn render_entry(
         .on_hover(cx.listener(move |this, is_hovered: &bool, window, cx| {
             this.hover_name(index, Part::Row, *is_hovered, window, cx);
         }))
-        .children((0..entry.depth).map(|level| render_guide(index, level)))
-        .child(render_chevron_slot(
-            entry,
-            frame.turn(index, entry.is_expanded),
-        ))
         .child(
             div()
                 .flex_none()
@@ -129,26 +127,32 @@ fn render_entry(
 }
 
 pub fn fitting_width(entry: &Entry, window: &Window) -> Pixels {
-    let name_left = entry_left(entry.depth) + INDENT + file_icon::SIZE + NAME_GAP;
+    let name_left = entry_left(entry.depth) + file_icon::SIZE + NAME_GAP;
     name_left + entry_name::width(&entry.name, window) + PADDING
 }
 
 fn entry_left(depth: usize) -> Pixels {
-    PADDING - CHEVRON_INSET + INDENT * depth as f32
+    PADDING + INDENT * depth as f32
 }
 
-fn render_chevron_slot(entry: &Entry, turn: f32) -> impl IntoElement + use<> {
-    let chevron = entry.is_directory.then(|| entry_icon::render_chevron(turn));
-    div().w(INDENT).flex_none().children(chevron)
+fn render_guides(index: usize, entries: &[Entry]) -> impl Iterator<Item = Div> {
+    let depth_of = |index: usize| entries.get(index).map_or(0, |entry| entry.depth);
+    let above = index.checked_sub(1).map_or(0, depth_of);
+    let below = depth_of(index + 1);
+    (0..depth_of(index)).map(move |level| {
+        render_guide(index, level)
+            .when(above == level, |guide| guide.top(GUIDE_GAP))
+            .when(below <= level, |guide| guide.bottom(GUIDE_GAP))
+    })
 }
 
-fn render_guide(index: usize, level: usize) -> impl IntoElement {
+fn render_guide(index: usize, level: usize) -> Div {
     div()
         .debug_selector(|| format!("guide-{index}-{level}"))
         .absolute()
         .top_0()
-        .left(entry_left(level) + (icon::SIZE - GUIDE_WIDTH) / 2.)
+        .bottom_0()
+        .left(entry_left(level) + (file_icon::SIZE - GUIDE_WIDTH) / 2.)
         .w(GUIDE_WIDTH)
-        .h_full()
         .bg(theme::border())
 }

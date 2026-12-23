@@ -46,7 +46,7 @@ fn turns_chevrons_and_numbers_lines() {
     assert!(icons > 0);
     assert_eq!(turned(&painting, 0.), icons);
     let painting = open(0, window, &mut app);
-    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [1, 0]);
+    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [0, 0]);
 
     let painting = open(1, window, &mut app);
     let digits = painting.sprites_of(theme::line_number());
@@ -60,5 +60,5 @@ fn turns_chevrons_and_numbers_lines() {
         });
     });
     let painting = app.paint(window.into());
-    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [2, 1]);
+    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [1, 1]);
 }

@@ -57,7 +57,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     click("entry-0", cx);
     assert!(cx.debug_bounds("icon-folder-app-open").is_some());
     click("entry-0", cx);
-    assert!(cx.debug_bounds("icon-chevron").is_some());
+    assert!(cx.debug_bounds("icon-chevron").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_none());
 
     use_icon_pack("plain", cx);
@@ -116,18 +116,17 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert_eq!(names(&workspace, cx), ["app", "main.rs", "README.md"]);
     assert!(cx.debug_bounds("icon-folder").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_some());
-    let chevron = cx.debug_bounds("icon-chevron").unwrap();
+    let icon = cx.debug_bounds("icon-folder-open").unwrap();
     let guide = cx.debug_bounds("guide-1-0").unwrap();
-    assert_eq!(guide.center().x, chevron.center().x);
+    assert_eq!(guide.center().x, icon.center().x);
     let row = cx.debug_bounds("entry-0").unwrap();
-    assert_eq!(chevron.left(), row.left() + px(16.));
+    assert_eq!(icon.left(), row.left() + sidebar::PADDING);
     let (folder_name, file_name) = (cx.debug_bounds("name-0"), cx.debug_bounds("name-1"));
     let indent = file_name.unwrap().left() - folder_name.unwrap().left();
     assert_eq!(indent, px(20.));
-    assert_eq!(
-        guide.size.height,
-        cx.debug_bounds("entry-1").unwrap().size.height
-    );
+    let row = cx.debug_bounds("entry-1").unwrap();
+    assert_eq!(guide.top() - row.top(), px(4.));
+    assert_eq!(row.bottom() - guide.bottom(), px(4.));
     assert!(cx.debug_bounds("guide-0-0").is_none());
 
     cx.simulate_keystrokes(keymap::OPEN_FOLDER);
