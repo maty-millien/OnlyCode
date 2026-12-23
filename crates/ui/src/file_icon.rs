@@ -5,7 +5,7 @@ use icons::{Color, Icon, IconPack};
 
 use crate::{icon, menu};
 
-pub const SIZE: Pixels = px(18.);
+pub const SIZE: Pixels = px(20.);
 const DEFAULT_PACK: &str = "onlycode";
 
 struct ActivePack(IconPack);
