@@ -5,7 +5,7 @@ use icons::{Color, Icon, IconPack};
 
 use crate::{icon, menu};
 
-const DEFAULT_PACK: &str = "atom-material";
+const DEFAULT_PACK: &str = "onlycode";
 
 struct ActivePack(IconPack);
 

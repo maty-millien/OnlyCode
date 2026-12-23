@@ -51,7 +51,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("open-folder").is_none());
     assert_eq!(names(&workspace, cx), ["app", "README.md"]);
     let folder_icon = cx.debug_bounds("icon-folder-app").unwrap();
-    let file_icon = cx.debug_bounds("icon-readme_dark").unwrap();
+    let file_icon = cx.debug_bounds("icon-readme").unwrap();
     assert_eq!(file_icon.left(), folder_icon.left());
     assert_eq!(file_icon.size, folder_icon.size);
     click("entry-0", cx);
@@ -64,7 +64,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let folder_icon = cx.debug_bounds("icon-folder").unwrap();
     let file_icon = cx.debug_bounds("icon-file").unwrap();
     assert_eq!(file_icon.left(), folder_icon.left());
-    assert!(cx.debug_bounds("icon-readme_dark").is_none());
+    assert!(cx.debug_bounds("icon-readme").is_none());
     assert_eq!(checked_icon_packs(cx), ["plain"]);
     use_icon_pack("missing", cx);
     assert!(error(&workspace, cx).is_some());
