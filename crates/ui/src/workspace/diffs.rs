@@ -52,7 +52,7 @@ impl Workspace {
         };
         let (path, line) = (diff.read(cx).path.clone(), diff.read(cx).shown_line());
         let result = self.open_file(&path, cx);
-        if let Some(view) = &self.open_file {
+        if let Some(view) = &mut self.open_file {
             view.scroll_to_line(line);
         }
         self.show_result(result, cx);

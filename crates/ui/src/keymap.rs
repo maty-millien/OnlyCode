@@ -56,7 +56,6 @@ fn diff_keys() -> Vec<KeyBinding> {
         KeyBinding::new("alt-right", NextFile, DIFF),
         KeyBinding::new("alt-left", PreviousFile, DIFF),
         KeyBinding::new("f4", OpenFile, DIFF),
-        KeyBinding::new("alt-z", ToggleWrap, DIFF),
         KeyBinding::new(main!("c"), Copy, DIFF),
         KeyBinding::new(main!("f"), Find, DIFF),
         KeyBinding::new(REVERT, RevertChange, DIFF),

@@ -166,6 +166,9 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(view) = &mut self.open_file {
+            view.arrange(cx);
+        }
         let sidebar_width = self.limit_sidebar(self.sidebar_width, window);
         let frame = self.next_frame(window, cx);
         let chat = self

@@ -1,5 +1,10 @@
 use super::*;
 
+fn toggle_wrap(cx: &mut VisualTestContext) {
+    cx.dispatch_action(menu::ToggleWrap);
+    draw(cx);
+}
+
 #[gpui::test]
 fn folds_wraps_and_resizes_the_code(cx: &mut TestAppContext) {
     let same = numbered("same", 60);
@@ -30,7 +35,7 @@ fn folds_wraps_and_resizes_the_code(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1000.), px(600.)));
     draw(cx);
     assert!(top("new-line-61", cx) - top("new-line-60", cx) > wrapped);
-    keys("alt-z", cx);
+    toggle_wrap(cx);
     assert_eq!(top("new-line-61", cx) - top("new-line-60", cx), px(20.));
     let left = |line, cx: &mut VisualTestContext| cx.debug_bounds(line).unwrap().left();
     let lefts = [left("old-line-60", cx), left("new-line-60", cx)];
@@ -43,6 +48,21 @@ fn folds_wraps_and_resizes_the_code(cx: &mut TestAppContext) {
     assert_eq!(top("new-line-61", cx) - top("new-line-60", cx), px(22.));
     keys("secondary-0", cx);
     assert_eq!(top("new-line-61", cx) - top("new-line-60", cx), px(20.));
+
+    toggle_wrap(cx);
+    keys("f4", cx);
+    let height = |cx: &mut VisualTestContext| top("line-61", cx) - top("line-60", cx);
+    let wrapped = height(cx);
+    assert!(wrapped > px(20.));
+    cx.simulate_resize(size(px(800.), px(600.)));
+    draw(cx);
+    assert!(height(cx) > wrapped);
+    scroll("line-60", 0., -10_000., cx);
+    let end = top("line-120", cx);
+    toggle_wrap(cx);
+    assert_eq!(top("line-120", cx), end);
+    scroll("line-120", 0., 800., cx);
+    assert_eq!(height(cx), px(20.));
 }
 
 #[gpui::test]
