@@ -41,7 +41,8 @@ fn shows_the_full_name_of_a_cut_name_on_hover(cx: &mut TestAppContext) {
     wait(Duration::from_millis(1), cx);
     let label = full_name(cx).unwrap();
     let row = cx.debug_bounds("entry-0").unwrap();
-    assert!(label.left() < row.left() && label.right() < row.right());
+    let sidebar = cx.debug_bounds("sidebar").unwrap();
+    assert!(label.left() < row.left() && label.right() < sidebar.right());
     assert_eq!([label.top(), label.bottom()], [row.top(), row.bottom()]);
 
     hover(point(label.left() + px(2.), label.center().y), cx);

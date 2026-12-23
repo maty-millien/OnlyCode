@@ -8,7 +8,7 @@ use crate::{
     entry_list::ROW_HEIGHT,
     file_icon,
     menu::ToggleReviewed,
-    sidebar::PADDING,
+    sidebar::{PADDING, ROW_MARGIN, ROW_PADDING},
     theme, tooltip,
     workspace::Workspace,
 };
@@ -32,6 +32,7 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Div {
             }),
         )
         .track_scroll(&workspace.changes_scroll)
+        .px(ROW_MARGIN)
         .flex_1(),
     )
 }
@@ -100,8 +101,9 @@ fn render_file(
             .flex()
             .items_center()
             .gap_2()
-            .pl_4()
-            .pr(PADDING)
+            .pl_2()
+            .pr(ROW_PADDING)
+            .rounded_md()
             .cursor_pointer()
             .hover(|style| style.bg(theme::hover()))
             .when(is_open, |row| row.bg(theme::hover()))

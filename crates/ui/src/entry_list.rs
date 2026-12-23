@@ -9,7 +9,7 @@ use project::{Entry, Status};
 use crate::{
     entry_icon, entry_name, file_icon,
     reveal::Frame,
-    sidebar::PADDING,
+    sidebar::{ROW_MARGIN, ROW_PADDING},
     theme,
     workspace::{Part, Workspace},
 };
@@ -36,6 +36,7 @@ pub fn render(
         }),
     )
     .track_scroll(scroll)
+    .px(ROW_MARGIN)
     .flex_1()
 }
 
@@ -103,8 +104,9 @@ fn render_entry(
         .h(ROW_HEIGHT)
         .flex()
         .items_center()
-        .pr(PADDING)
+        .pr(ROW_PADDING)
         .pl(entry_left(entry.depth))
+        .rounded_md()
         .hover(|style| style.bg(theme::hover()))
         .cursor_pointer()
         .when(is_open || full_name.is_some(), |row| row.bg(theme::hover()))
@@ -127,12 +129,12 @@ fn render_entry(
 }
 
 pub fn fitting_width(entry: &Entry, window: &Window) -> Pixels {
-    let name_left = entry_left(entry.depth) + file_icon::SIZE + NAME_GAP;
-    name_left + entry_name::width(&entry.name, window) + PADDING
+    let name_left = ROW_MARGIN + entry_left(entry.depth) + file_icon::SIZE + NAME_GAP;
+    name_left + entry_name::width(&entry.name, window) + ROW_PADDING + ROW_MARGIN
 }
 
 fn entry_left(depth: usize) -> Pixels {
-    PADDING + INDENT * depth as f32
+    ROW_PADDING + INDENT * depth as f32
 }
 
 fn render_guides(index: usize, entries: &[Entry]) -> impl Iterator<Item = Div> {

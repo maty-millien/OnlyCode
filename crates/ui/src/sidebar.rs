@@ -14,6 +14,8 @@ const MIN_WIDTH: Pixels = px(160.);
 const MIN_MAIN_AREA_WIDTH: Pixels = px(200.);
 const RESIZE_HANDLE_WIDTH: Pixels = px(12.);
 pub const PADDING: Pixels = px(20.);
+pub const ROW_MARGIN: Pixels = px(8.);
+pub const ROW_PADDING: Pixels = px(12.);
 
 const FOLDER: &[u8] = include_bytes!("../../../assets/icons/interface/folder.svg");
 const COMPARE: &[u8] = include_bytes!("../../../assets/icons/interface/git-compare.svg");

@@ -3,6 +3,7 @@ use project::Status;
 
 use crate::{
     entry_list::ROW_HEIGHT,
+    sidebar::ROW_MARGIN,
     theme,
     workspace::{Part, Workspace},
 };
@@ -35,7 +36,7 @@ pub fn render_full(
         .debug_selector(|| "full-name".into())
         .absolute()
         .top_0()
-        .right(FULL_NAME_INSET)
+        .right(FULL_NAME_INSET - ROW_MARGIN)
         .h(ROW_HEIGHT)
         .max_w(max_width)
         .px_2()

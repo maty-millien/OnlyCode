@@ -25,6 +25,10 @@ fn reviews_changes_with_the_keyboard(cx: &mut TestAppContext) {
     let (folder, mut window) = open_mixed_changes(cx);
     let cx = &mut window;
     assert!(is_shown("progress-0-4", cx));
+    let sidebar = cx.debug_bounds("sidebar").unwrap();
+    let row = cx.debug_bounds("change-0").unwrap();
+    assert_eq!(row.left() - sidebar.left(), sidebar::ROW_MARGIN);
+    assert_eq!(sidebar.right() - row.right(), sidebar::ROW_MARGIN);
     press("change-0", cx);
     draw(cx);
     assert!(is_shown("reviewed-0-2", cx));

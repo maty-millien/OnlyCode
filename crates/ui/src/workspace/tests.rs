@@ -76,7 +76,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let window_width = cx.update(|window, _| window.viewport_size().width);
     assert_eq!(
         cx.debug_bounds("entry-0").unwrap().right(),
-        window_width - island::MARGIN
+        window_width - island::MARGIN - sidebar::ROW_MARGIN
     );
 
     assert_eq!(sidebar_width(cx), sidebar::DEFAULT_WIDTH);
@@ -109,7 +109,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         cx.debug_bounds("entry-0").unwrap().right(),
-        window_width - island::MARGIN
+        window_width - island::MARGIN - sidebar::ROW_MARGIN
     );
 
     click("entry-0", cx);
@@ -120,7 +120,9 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let guide = cx.debug_bounds("guide-1-0").unwrap();
     assert_eq!(guide.center().x, icon.center().x);
     let row = cx.debug_bounds("entry-0").unwrap();
-    assert_eq!(icon.left(), row.left() + sidebar::PADDING);
+    assert_eq!(icon.left(), row.left() + sidebar::ROW_PADDING);
+    let sidebar = cx.debug_bounds("sidebar").unwrap();
+    assert_eq!(row.left() - sidebar.left(), sidebar::ROW_MARGIN);
     let (folder_name, file_name) = (cx.debug_bounds("name-0"), cx.debug_bounds("name-1"));
     let indent = file_name.unwrap().left() - folder_name.unwrap().left();
     assert_eq!(indent, px(28.));
