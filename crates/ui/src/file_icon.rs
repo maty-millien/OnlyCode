@@ -1,6 +1,6 @@
-use std::{io, path::Path, sync::Arc};
+use std::{cell::RefCell, collections::HashMap, io, path::Path, sync::Arc};
 
-use gpui::{AnyElement, App, Global, Image, ImageFormat, Pixels, div, img, prelude::*, px, rgb};
+use gpui::{AnyElement, App, Global, Pixels, RenderImage, div, img, prelude::*, px, rgb};
 use icons::{Color, Icon, IconPack};
 
 use crate::{icon, menu};
@@ -8,7 +8,10 @@ use crate::{icon, menu};
 pub const SIZE: Pixels = px(20.);
 const DEFAULT_PACK: &str = "onlycode";
 
-struct ActivePack(IconPack);
+struct ActivePack {
+    pack: IconPack,
+    images: RefCell<HashMap<String, Arc<RenderImage>>>,
+}
 
 impl Global for ActivePack {}
 
@@ -17,26 +20,29 @@ pub fn init(cx: &mut App) {
 }
 
 pub fn use_pack(name: &str, cx: &mut App) -> io::Result<()> {
-    cx.set_global(ActivePack(IconPack::load(name)?));
+    cx.set_global(ActivePack {
+        pack: IconPack::load(name)?,
+        images: RefCell::default(),
+    });
     menu::update(cx);
     cx.refresh_windows();
     Ok(())
 }
 
 pub fn active_pack(cx: &App) -> &str {
-    cx.global::<ActivePack>().0.name()
+    cx.global::<ActivePack>().pack.name()
 }
 
 pub fn render_file(path: &Path, cx: &App) -> AnyElement {
-    render(cx.global::<ActivePack>().0.file_icon(path))
+    render(cx.global::<ActivePack>().pack.file_icon(path), cx)
 }
 
 pub fn render_folder(path: &Path, is_open: bool, cx: &App) -> Option<AnyElement> {
-    let pack = &cx.global::<ActivePack>().0;
-    pack.folder_icon(path, is_open).map(render)
+    let pack = &cx.global::<ActivePack>().pack;
+    pack.folder_icon(path, is_open).map(|icon| render(icon, cx))
 }
 
-fn render(icon: Icon) -> AnyElement {
+fn render(icon: Icon, cx: &App) -> AnyElement {
     match icon.color {
         Color::Inherited => icon::render(icon.name, icon.svg)
             .size(SIZE)
@@ -45,15 +51,25 @@ fn render(icon: Icon) -> AnyElement {
             .size(SIZE)
             .text_color(rgb(color))
             .into_any_element(),
-        Color::Original => render_image(icon).into_any_element(),
+        Color::Original => render_image(icon, cx).into_any_element(),
     }
 }
 
-fn render_image(icon: Icon) -> impl IntoElement + use<> {
-    let image = Image::from_bytes(ImageFormat::Svg, icon.svg.to_vec());
+fn render_image(icon: Icon, cx: &App) -> impl IntoElement + use<> {
+    let image = find_image(&icon, cx);
     div()
         .debug_selector(|| format!("icon-{}", icon.name))
         .size(SIZE)
         .flex_none()
-        .child(img(Arc::new(image)).size_full())
+        .children(image.map(|image| img(image).size_full()))
+}
+
+fn find_image(icon: &Icon, cx: &App) -> Option<Arc<RenderImage>> {
+    let mut images = cx.global::<ActivePack>().images.borrow_mut();
+    if let Some(image) = images.get(icon.name) {
+        return Some(image.clone());
+    }
+    let image = cx.svg_renderer().render_single_frame(icon.svg, 1.).ok()?;
+    images.insert(icon.name.to_owned(), image.clone());
+    Some(image)
 }

@@ -23,6 +23,7 @@ pub struct Painting {
     pub quads: Vec<(Bounds<Pixels>, Background)>,
     pub paths: Vec<(Bounds<Pixels>, Background)>,
     pub sprites: Vec<Sprite>,
+    pub image_count: usize,
 }
 
 struct Painter {
@@ -45,6 +46,7 @@ impl Painting {
         let quads = scene.quads.iter();
         let sprites = scene.monochrome_sprites.iter();
         Self {
+            image_count: scene.polychrome_sprites.len(),
             quads: quads
                 .map(|quad| (pixels(quad.bounds), quad.background))
                 .collect(),
@@ -117,6 +119,10 @@ impl PaintedApp {
             self.cx.advance_clock(Duration::from_millis(200));
             self.update(window, |window, cx| window.simulate_next_frame(cx));
         }
+        self.paint_now(window)
+    }
+
+    pub fn paint_now(&mut self, window: AnyWindowHandle) -> Painting {
         self.cx.capture_screenshot(window).unwrap();
         self.painting.borrow().clone()
     }
