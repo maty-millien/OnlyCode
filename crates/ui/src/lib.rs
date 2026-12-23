@@ -7,9 +7,12 @@ mod island;
 mod main_area;
 mod menu;
 mod mock_chats;
+mod open_files;
 mod sidebar;
 mod status_badge;
-mod tabs;
+mod tab_bar;
+mod tab_characters;
+mod tab_folder;
 mod theme;
 mod workspace;
 

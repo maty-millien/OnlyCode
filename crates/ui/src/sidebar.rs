@@ -81,8 +81,8 @@ fn render_entries(
                 .skip(range.start)
                 .take(range.len())
                 .map(|(index, entry)| {
-                    let is_open = workspace.is_open(&entry.path);
-                    render_entry(index, entry, project.status(entry), is_open, cx)
+                    let is_active = workspace.is_active(&entry.path);
+                    render_entry(index, entry, project.status(entry), is_active, cx)
                 })
                 .collect()
         }),
@@ -95,7 +95,7 @@ fn render_entry(
     index: usize,
     entry: &Entry,
     status: Option<Status>,
-    is_open: bool,
+    is_active: bool,
     cx: &mut Context<Workspace>,
 ) -> impl IntoElement + use<> {
     div()
@@ -110,7 +110,7 @@ fn render_entry(
         .pl(entry_left(entry.depth))
         .hover(|style| style.bg(theme::hover()))
         .cursor_pointer()
-        .when(is_open, |row| row.bg(theme::hover()))
+        .when(is_active, |row| row.bg(theme::hover()))
         .on_click(cx.listener(move |this, _, _, cx| this.open_entry(index, cx)))
         .children((0..entry.depth).map(|level| render_guide(index, level)))
         .child(render_chevron_slot(entry))

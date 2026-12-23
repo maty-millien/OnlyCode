@@ -1,4 +1,5 @@
 mod changes;
+mod file_tabs;
 
 use std::{
     fmt::Display,
@@ -16,13 +17,14 @@ use crate::{
     file_view::FileView,
     island, main_area,
     menu::OpenFolder,
+    open_files::OpenFiles,
     sidebar::{self, ResizeSidebar},
     theme,
 };
 
 pub struct Workspace {
     pub project: Option<Project>,
-    pub open_file: Option<FileView>,
+    pub open_files: OpenFiles,
     selected_chat: usize,
     sidebar_width: Pixels,
     scroll: UniformListScrollHandle,
@@ -34,7 +36,7 @@ impl Workspace {
     pub fn new(folder: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let mut workspace = Self {
             project: None,
-            open_file: None,
+            open_files: OpenFiles::default(),
             selected_chat: 0,
             sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
@@ -54,16 +56,16 @@ impl Workspace {
         };
         let result = match project.entries().get(index) {
             Some(entry) if !entry.is_directory => {
-                File::read(&entry.path).map(|file| self.open_file = Some(FileView::new(file, cx)))
+                File::read(&entry.path).map(|file| self.open_files.open(FileView::new(file, cx)))
             }
             _ => project.toggle_directory(index),
         };
         self.show_result(result, cx);
     }
 
-    pub fn is_open(&self, path: &Path) -> bool {
-        let open_file = self.open_file.as_ref();
-        open_file.is_some_and(|view| view.file.path == path)
+    pub fn is_active(&self, path: &Path) -> bool {
+        let active = self.open_files.active();
+        active.is_some_and(|view| view.file.path == path)
     }
 
     pub fn select_chat(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -93,7 +95,7 @@ impl Workspace {
 
     fn show_project(&mut self, project: Project) {
         self.project = Some(project);
-        self.open_file = None;
+        self.open_files = OpenFiles::default();
         self.scroll = UniformListScrollHandle::new();
     }
 
@@ -143,6 +145,9 @@ impl Render for Workspace {
             .flex()
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
+            .on_action(cx.listener(Self::close_active_tab))
+            .on_action(cx.listener(Self::next_tab))
+            .on_action(cx.listener(Self::previous_tab))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())

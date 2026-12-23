@@ -3,13 +3,19 @@ use gpui::{Context, Div, div, prelude::*};
 use crate::{
     island::{self, MARGIN},
     menu::OpenFolder,
-    theme,
+    tab_bar, theme,
     workspace::Workspace,
 };
 
 pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Div {
-    let content = match (&workspace.project, &workspace.open_file) {
-        (Some(project), Some(view)) => view.render(project.root(), cx),
+    let content = match (&workspace.project, workspace.open_files.active()) {
+        (Some(project), Some(view)) => div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .child(tab_bar::render(&workspace.open_files, cx))
+            .child(view.render(project.root(), cx)),
         (Some(_), None) => div().flex_1(),
         (None, _) => render_open_folder(cx),
     };

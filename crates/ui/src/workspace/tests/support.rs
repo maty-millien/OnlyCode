@@ -72,7 +72,7 @@ pub fn highlights(
     cx: &VisualTestContext,
 ) -> Vec<Vec<(String, Token)>> {
     workspace.read_with(cx, |workspace, _| {
-        let view = workspace.open_file.as_ref().unwrap();
+        let view = workspace.open_files.active().unwrap();
         let lines = view.file.lines.iter().zip(&view.highlights);
         lines
             .map(|(line, spans)| {

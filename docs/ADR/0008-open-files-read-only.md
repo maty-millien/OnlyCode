@@ -1,6 +1,6 @@
 # 0008: Open files read-only first
 
-- Status: Accepted
+- Status: Accepted. ADR 0010 replaces opening one file at a time.
 - Date: 2026-12-22
 
 ## Context

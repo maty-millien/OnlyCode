@@ -1,3 +1,4 @@
+mod file_tabs;
 mod support;
 
 use std::{fs, process::Command};
@@ -160,7 +161,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("line-0").is_some());
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");
-    workspace.read_with(cx, |workspace, _| assert!(workspace.is_open(&readme)));
+    workspace.read_with(cx, |workspace, _| assert!(workspace.is_active(&readme)));
 
     let text = format!("{}\t# T\t`c`", "- a\n".repeat(600));
     fs::write(&readme, text).unwrap();
@@ -178,4 +179,6 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     choose(&repository, cx);
     assert!(cx.debug_bounds("error").is_none());
     assert!(cx.debug_bounds("file-view").is_none());
+
+    file_tabs::check_tabs(&workspace, cx);
 }

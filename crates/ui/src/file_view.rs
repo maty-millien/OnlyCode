@@ -1,13 +1,13 @@
 use std::{ops::Range, path::Path};
 
 use gpui::{
-    Context, Div, FontWeight, HighlightStyle, ListHorizontalSizingBehavior, Pixels, StyledText,
-    Task, UniformListScrollHandle, div, prelude::*, px, uniform_list,
+    Context, Div, HighlightStyle, ListHorizontalSizingBehavior, Pixels, StyledText, Task,
+    UniformListScrollHandle, div, prelude::*, px, uniform_list,
 };
 use highlight::Span;
 use project::File;
 
-use crate::{highlighting, tabs, theme, workspace::Workspace};
+use crate::{highlighting, tab_characters, theme, workspace::Workspace};
 
 const LINE_HEIGHT: Pixels = px(20.);
 const FONT_SIZE: Pixels = px(13.);
@@ -25,7 +25,7 @@ impl FileView {
     pub fn new(mut file: File, cx: &mut Context<Workspace>) -> Self {
         let highlighting = highlighting::start(file.clone(), cx);
         for line in &mut file.lines {
-            *line = tabs::expand(line);
+            *line = tab_characters::expand(line);
         }
         let lines = file.lines.iter().enumerate();
         Self {
@@ -37,6 +37,11 @@ impl FileView {
             file,
             scroll: UniformListScrollHandle::new(),
         }
+    }
+
+    pub fn reload(&mut self, view: Self) {
+        let scroll = self.scroll.clone();
+        *self = Self { scroll, ..view };
     }
 
     pub fn render(&self, root: &Path, cx: &mut Context<Workspace>) -> Div {
@@ -55,9 +60,9 @@ impl FileView {
         let path = path.unwrap_or(&self.file.path).display().to_string();
         div()
             .px_5()
-            .pt(px(14.))
-            .pb_2()
-            .font_weight(FontWeight::BOLD)
+            .py_2()
+            .text_xs()
+            .text_color(theme::icon())
             .truncate()
             .child(path)
     }
@@ -67,7 +72,7 @@ impl FileView {
             "lines",
             self.file.lines.len(),
             cx.processor(|workspace, range: Range<usize>, _, _| {
-                let view = workspace.open_file.as_ref();
+                let view = workspace.open_files.active();
                 view.map_or_else(Vec::new, |view| view.render_visible(range))
             }),
         )
