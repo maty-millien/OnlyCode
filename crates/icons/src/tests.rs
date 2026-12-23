@@ -17,7 +17,7 @@ fn every_pack_loads_and_picks_icons() {
     for name in IconPack::available() {
         assert_eq!(IconPack::load(&name).unwrap().name(), name);
     }
-    let packs = ["atom-material", "file-icons", "plain"];
+    let packs = ["atom-material", "file-icons", "onlycode", "plain"];
     assert!(
         packs
             .map(String::from)
@@ -25,7 +25,7 @@ fn every_pack_loads_and_picks_icons() {
             .all(|name| IconPack::available().contains(name))
     );
     assert!(IconPack::load("missing").is_err());
-    let [material, file_icons, plain] = packs.map(|name| IconPack::load(name).unwrap());
+    let [material, file_icons, onlycode, plain] = packs.map(|name| IconPack::load(name).unwrap());
 
     assert_eq!(file(&plain, "main.rs"), ("file".into(), Color::Inherited));
     assert_eq!(folder(&plain, ".git", false), None);
@@ -85,6 +85,34 @@ fn every_pack_loads_and_picks_icons() {
     ];
     for (path, is_open, name) in expected {
         let icon = folder(&material, path, is_open);
+        assert_eq!(icon, Some((name.into(), Color::Original)));
+    }
+
+    let expected = [
+        ("main.rs", "rust"),
+        ("Cargo.toml", "cargo"),
+        ("other.toml", "toml"),
+        ("button.test.tsx", "test-react"),
+        (".env.production.local", "env"),
+        ("vite.config.ts", "vite"),
+        ("deploy.ts", "typescript"),
+        ("unknown.zzz", "file"),
+    ];
+    for (path, name) in expected {
+        assert_eq!(file(&onlycode, path), (name.into(), Color::Original));
+    }
+    let expected = [
+        ("src", false, "folder-src"),
+        ("src", true, "folder-src-open"),
+        (".github", false, "folder-github"),
+        ("__tests__", false, "folder-tests"),
+        ("payment-service", false, "folder-services"),
+        ("chapter-12", false, "folder-books"),
+        ("Téléchargements", false, "folder-downloads"),
+        ("unknown", true, "folder-open"),
+    ];
+    for (path, is_open, name) in expected {
+        let icon = folder(&onlycode, path, is_open);
         assert_eq!(icon, Some((name.into(), Color::Original)));
     }
 }

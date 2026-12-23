@@ -13,10 +13,10 @@ An icon pack is a folder in `assets/icons/files/`, with its SVG files and a `pac
 
 The `icons` crate reads the packs and finds the icon of a name. `ui` draws it.
 
-The packs come from other projects, which use regular expressions or the languages of VS Code. We converted their rules once into plain names, prefixes and suffixes, so that the app needs neither. The license files in each pack give its origin and our changes.
+The `onlycode` pack is our own. The others come from other projects, which use regular expressions or the languages of VS Code. We converted their rules once into plain names, prefixes and suffixes, so that the app needs neither. The license files in each pack give its origin and our changes.
 
 ## Consequences
 
-- Packs are part of the binary, which grows by about 6 MB.
+- Packs are part of the binary, which grows by about 13 MB.
 - Rules that depend on the content of a file, or on a pattern that cannot be listed, were left out. Those files get a more general icon.
 - Updating a pack from its source means converting it again.
