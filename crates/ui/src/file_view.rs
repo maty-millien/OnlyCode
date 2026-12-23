@@ -1,35 +1,28 @@
-use std::{ops::Range, path::Path};
+use std::ops::Range;
 
 use gpui::{
-    AnyElement, Context, Div, Entity, ListHorizontalSizingBehavior, Pixels, StyledText, Task,
+    Context, Div, ListHorizontalSizingBehavior, Pixels, ScrollStrategy, StyledText, Task,
     UniformListScrollHandle, div, prelude::*, uniform_list,
 };
 use highlight::Span;
 use project::File;
 
 use crate::{
-    code::{self, LINE_HEIGHT},
-    diff_view::DiffView,
-    file_header, highlighting, tabs, theme,
+    code::{self, Metrics},
+    highlighting, tabs, theme,
     workspace::Workspace,
 };
 
 pub struct FileView {
     pub file: File,
     pub highlights: Vec<Vec<Span>>,
-    pub diff: Option<Entity<DiffView>>,
-    pub shows_diff: bool,
     _highlighting: Task<()>,
     longest_line: Option<usize>,
     scroll: UniformListScrollHandle,
 }
 
 impl FileView {
-    pub fn new(
-        mut file: File,
-        diff: Option<Entity<DiffView>>,
-        cx: &mut Context<Workspace>,
-    ) -> Self {
+    pub fn new(mut file: File, cx: &mut Context<Workspace>) -> Self {
         let highlighting =
             highlighting::start(file.clone(), cx, |workspace: &mut Workspace, batch| {
                 if let Some(view) = &mut workspace.open_file {
@@ -41,8 +34,6 @@ impl FileView {
         }
         Self {
             highlights: Vec::new(),
-            shows_diff: diff.is_some(),
-            diff,
             _highlighting: highlighting,
             longest_line: code::longest_line(&file.lines),
             file,
@@ -50,35 +41,18 @@ impl FileView {
         }
     }
 
-    pub fn shown_diff(&self) -> Option<&Entity<DiffView>> {
-        self.diff.as_ref().filter(|_| self.shows_diff)
+    pub fn scroll_to_line(&self, line: usize) {
+        self.scroll.scroll_to_item(line, ScrollStrategy::Center);
     }
 
-    pub fn render(&self, root: &Path, cx: &mut Context<Workspace>) -> Div {
-        div()
-            .debug_selector(|| "file-view".into())
-            .flex_1()
-            .min_h_0()
-            .flex()
-            .flex_col()
-            .child(file_header::render(self, root, cx))
-            .child(self.render_content(cx))
-    }
-
-    fn render_content(&self, cx: &mut Context<Workspace>) -> AnyElement {
-        match self.shown_diff() {
-            Some(diff) => diff.clone().into_any_element(),
-            None => self.render_lines(cx).into_any_element(),
-        }
-    }
-
-    fn render_lines(&self, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
+    pub fn render(&self, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
+        let metrics = Metrics::read(cx);
         uniform_list(
             "lines",
             self.file.lines.len(),
-            cx.processor(|workspace, range: Range<usize>, _, _| {
+            cx.processor(move |workspace, range: Range<usize>, _, _| {
                 let view = workspace.open_file.as_ref();
-                view.map_or_else(Vec::new, |view| view.render_visible(range))
+                view.map_or_else(Vec::new, |view| view.render_visible(range, metrics))
             }),
         )
         .with_width_from_item(self.longest_line)
@@ -87,20 +61,20 @@ impl FileView {
         .flex_1()
         .mb_4()
         .font_family(theme::CODE_FONT)
-        .text_size(code::FONT_SIZE)
-        .line_height(LINE_HEIGHT)
+        .text_size(metrics.font_size)
+        .line_height(metrics.line_height)
     }
 
-    fn render_visible(&self, range: Range<usize>) -> Vec<Div> {
+    fn render_visible(&self, range: Range<usize>, metrics: Metrics) -> Vec<Div> {
         let lines = &self.file.lines;
-        let number_width = code::number_width(lines.len());
+        let number_width = metrics.number_width(lines.len());
         let visible = lines.iter().enumerate();
         visible
             .skip(range.start)
             .take(range.len())
             .map(|(index, line)| {
                 let spans = self.highlights.get(index).map_or(&[][..], Vec::as_slice);
-                render_line(index, code::render(line, spans), number_width)
+                render_line(index, code::render(line, spans), number_width).h(metrics.line_height)
             })
             .collect()
     }
@@ -109,7 +83,6 @@ impl FileView {
 fn render_line(index: usize, code: StyledText, number_width: Pixels) -> Div {
     div()
         .debug_selector(|| format!("line-{index}"))
-        .h(LINE_HEIGHT)
         .flex()
         .px_5()
         .whitespace_nowrap()

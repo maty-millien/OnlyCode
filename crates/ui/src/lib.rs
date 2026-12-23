@@ -1,4 +1,7 @@
+mod button;
+mod change_list;
 mod chat_sidebar;
+mod checkbox;
 mod code;
 mod diff_view;
 mod entry_icon;
@@ -10,14 +13,20 @@ mod file_view;
 mod highlighting;
 mod icon;
 mod island;
+mod keymap;
 mod main_area;
 mod menu;
 mod mock_chats;
 mod motion;
+#[cfg(test)]
+mod painting;
 mod reveal;
+mod review;
+mod settings;
 mod sidebar;
 mod tabs;
 mod theme;
+mod tooltip;
 mod window_options;
 mod workspace;
 
@@ -37,7 +46,7 @@ pub fn run(folder: Option<PathBuf>) {
 }
 
 fn start(folder: Option<PathBuf>, cx: &mut App) {
-    menu::init(cx);
+    keymap::init(cx);
     file_icon::init(cx);
     open_main_window(folder, cx);
     cx.activate(true);

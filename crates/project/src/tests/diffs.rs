@@ -1,12 +1,21 @@
 use super::*;
 
 fn sides(path: &Path) -> (Vec<String>, Vec<String>) {
-    let diff = FileDiff::read(path).unwrap();
+    let diff = FileDiff::read(path, Whitespace::Compared).unwrap();
     (diff.old, diff.new)
 }
 
 fn failure(path: &Path) -> String {
-    FileDiff::read(path).err().unwrap().to_string()
+    FileDiff::read(path, Whitespace::Compared)
+        .err()
+        .unwrap()
+        .to_string()
+}
+
+fn hidden(path: &Path) -> Option<HiddenDifference> {
+    FileDiff::read(path, Whitespace::Compared)
+        .unwrap()
+        .hidden_difference
 }
 
 #[test]
@@ -52,6 +61,8 @@ fn compares_files_with_the_last_commit() {
         let error = failure(&path(file));
         assert!(error.contains(file) && error.contains(reason));
     }
+    fs::remove_dir_all(path("src")).unwrap();
+    assert_eq!(sides(&path("src/é [1].txt")), (one(), vec![]));
     git(&folder, &["clone", ".", "module"]);
     git(&folder, &["add", "module"]);
     git(&folder, &["commit", "-m", "module"]);
@@ -67,9 +78,9 @@ fn applies_the_line_endings_of_the_checkout() {
     fs::write(&path, "one\r\n").unwrap();
     git(&folder, &["add", "a.txt", ".gitattributes"]);
     git(&folder, &["commit", "-m", "first"]);
-    assert!(!FileDiff::read(&path).unwrap().only_line_endings_differ);
+    assert_eq!(hidden(&path), None);
     fs::write(&path, "one\n").unwrap();
-    assert!(FileDiff::read(&path).unwrap().only_line_endings_differ);
+    assert_eq!(hidden(&path), Some(HiddenDifference::LineEndings));
 }
 
 #[cfg(unix)]

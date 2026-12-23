@@ -7,7 +7,6 @@ use super::Workspace;
 use crate::{
     entry_list::{self, ROW_HEIGHT},
     island::MARGIN,
-    sidebar,
 };
 
 pub(super) const SHOW_DELAY: Duration = Duration::from_millis(500);
@@ -76,7 +75,7 @@ impl Workspace {
             .visible_entries()
             .map(|entry| entry_list::fitting_width(entry, window));
         if let Some(width) = widths.reduce(Pixels::max) {
-            self.sidebar_width = sidebar::fit_width(width.ceil(), window.viewport_size().width);
+            self.sidebar_width = self.limit_sidebar(width.ceil(), window);
             cx.notify();
         }
     }
@@ -124,7 +123,7 @@ impl Workspace {
 
     fn is_name_cut(&self, index: usize, window: &Window) -> bool {
         let mut entries = self.project.iter().flat_map(|project| project.entries());
-        let sidebar_width = sidebar::fit_width(self.sidebar_width, window.viewport_size().width);
+        let sidebar_width = self.limit_sidebar(self.sidebar_width, window);
         entries
             .nth(index)
             .is_some_and(|entry| entry_list::fitting_width(entry, window) > sidebar_width)

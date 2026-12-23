@@ -42,6 +42,7 @@ fn finds_the_language_and_its_tokens() {
         ("a.md", "# T", Token::Heading),
         ("a.diff", "+a", Token::Inserted),
         ("build", "#!/bin/sh\nif", Token::Keyword),
+        ("a.py", "#!/bin/sh\ndef f(): pass", Token::Keyword),
         ("unknown", "<?xml version=\"1.0\"?>", Token::Tag),
     ];
     for (name, text, expected) in cases {

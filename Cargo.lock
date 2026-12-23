@@ -5671,6 +5671,7 @@ dependencies = [
  "gpui_platform",
  "highlight",
  "icons",
+ "image",
  "objc2-app-kit 0.3.2",
  "project",
  "tempfile",

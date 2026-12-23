@@ -2,7 +2,7 @@ use std::{ops::Range, time::Instant};
 
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 
-use super::{ChangeKind, Hunk, Side};
+use super::{ChangeKind, Hunk, HunkSide, Whitespace};
 
 #[derive(PartialEq, Eq)]
 enum Class {
@@ -17,12 +17,17 @@ struct Token<'a> {
     text: &'a str,
 }
 
-pub fn compare(hunk: &mut Hunk, old: &[String], new: &[String], deadline: Instant) {
+pub fn compare(
+    hunk: &mut Hunk,
+    (old_lines, new_lines): (&[String], &[String]),
+    whitespace: Whitespace,
+    deadline: Instant,
+) {
     if hunk.kind() != ChangeKind::Modified {
         return;
     }
-    let old = tokenize(old, &hunk.old.lines);
-    let new = tokenize(new, &hunk.new.lines);
+    let old = tokenize(old_lines, &hunk.old.lines);
+    let new = tokenize(new_lines, &hunk.new.lines);
     let operations =
         capture_diff_slices_deadline(Algorithm::Myers, &texts(&old), &texts(&new), Some(deadline));
     for operation in operations {
@@ -31,13 +36,24 @@ pub fn compare(hunk: &mut Hunk, old: &[String], new: &[String], deadline: Instan
             mark(&mut hunk.new, &new[operation.new_range()]);
         }
     }
+    if whitespace == Whitespace::Ignored {
+        for side in [(&mut hunk.old, old_lines), (&mut hunk.new, new_lines)] {
+            forget_spaces(side);
+        }
+    }
+}
+
+fn forget_spaces((side, lines): (&mut HunkSide, &[String])) {
+    let is_visible =
+        |(line, range): &(usize, Range<usize>)| !lines[*line][range.clone()].trim().is_empty();
+    side.words.retain(is_visible);
 }
 
 fn texts<'a>(tokens: &[Token<'a>]) -> Vec<&'a str> {
     tokens.iter().map(|token| token.text).collect()
 }
 
-fn mark(side: &mut Side, tokens: &[Token]) {
+fn mark(side: &mut HunkSide, tokens: &[Token]) {
     for token in tokens.iter().filter(|token| !token.range.is_empty()) {
         match side.words.last_mut() {
             Some((line, range)) if *line == token.line && range.end == token.range.start => {

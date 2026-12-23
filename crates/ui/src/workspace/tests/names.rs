@@ -46,6 +46,9 @@ fn shows_the_full_name_of_a_cut_name_on_hover(cx: &mut TestAppContext) {
 
     hover(point(label.left() + px(2.), label.center().y), cx);
     assert!(full_name(cx).is_some());
+    let outside = cx.debug_bounds("sidebar").unwrap().origin - point(px(100.), px(0.));
+    hover(outside, cx);
+    assert!(full_name(cx).is_none());
     hover_entry("entry-1", cx);
     assert_eq!(full_name(cx).unwrap().top(), top("entry-1", cx));
 
@@ -57,7 +60,6 @@ fn shows_the_full_name_of_a_cut_name_on_hover(cx: &mut TestAppContext) {
     wait(SHOW_DELAY, cx);
     assert!(full_name(cx).is_some());
 
-    let outside = cx.debug_bounds("sidebar").unwrap().origin - point(px(100.), px(0.));
     hover(outside, cx);
     assert!(full_name(cx).is_none());
     hover_entry("entry-1", cx);

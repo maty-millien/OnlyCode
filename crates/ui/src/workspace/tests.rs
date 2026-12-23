@@ -1,6 +1,10 @@
+mod acting;
 mod diffs;
 mod folders;
 mod names;
+mod painting;
+mod reading;
+mod reviews;
 mod support;
 
 use std::{fs, process::Command, time::Duration};
@@ -13,7 +17,7 @@ use highlight::Token;
 use tempfile::TempDir;
 
 use super::*;
-use crate::{entry_list::ROW_HEIGHT, menu};
+use crate::{entry_list::ROW_HEIGHT, keymap, menu};
 use support::*;
 
 #[gpui::test]
@@ -113,13 +117,18 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let chevron = cx.debug_bounds("icon-chevron").unwrap();
     let guide = cx.debug_bounds("guide-1-0").unwrap();
     assert_eq!(guide.center().x, chevron.center().x);
+    let row = cx.debug_bounds("entry-0").unwrap();
+    assert_eq!(chevron.left(), row.left() + px(16.));
+    let (folder_name, file_name) = (cx.debug_bounds("name-0"), cx.debug_bounds("name-1"));
+    let indent = file_name.unwrap().left() - folder_name.unwrap().left();
+    assert_eq!(indent, px(20.));
     assert_eq!(
         guide.size.height,
         cx.debug_bounds("entry-1").unwrap().size.height
     );
     assert!(cx.debug_bounds("guide-0-0").is_none());
 
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    cx.simulate_keystrokes(keymap::OPEN_FOLDER);
     assert!(cx.did_prompt_for_paths());
     cx.simulate_path_prompt_response(|_| None);
     cx.run_until_parked();
@@ -135,7 +144,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let repository = sample_folder();
     git(&repository, &["init"]);
     git(&repository, &["add", "README.md", "app"]);
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    cx.simulate_keystrokes(keymap::OPEN_FOLDER);
     choose(&repository, cx);
     assert!(cx.debug_bounds("status-0-Added").is_some());
     assert!(cx.debug_bounds("status-1-Added").is_some());
@@ -160,25 +169,28 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("file-view").is_none());
     click("entry-1", cx);
     assert!(cx.debug_bounds("file-view").is_some());
-    click("show-File", cx);
     assert!(cx.debug_bounds("line-0").is_some());
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");
-    workspace.read_with(cx, |workspace, _| assert!(workspace.is_open(&readme)));
+    workspace.read_with(cx, |workspace, _| {
+        assert!(workspace.is_open(&readme));
+        assert!(!workspace.is_open(repository.path()));
+    });
 
-    let text = format!("{}\t# T\t`c`", "- a\n".repeat(600));
+    let text = format!("{}\t`b`\t`c`", "- a\n".repeat(600));
     fs::write(&readme, text).unwrap();
     click("entry-1", cx);
     let highlights = highlights(&workspace, cx);
     assert_eq!(highlights.len(), 601);
-    assert_eq!(highlights[600], [("`c`".to_owned(), Token::String)]);
+    let strings = ["`b`", "`c`"].map(|text| (text.to_owned(), Token::String));
+    assert_eq!(highlights[600], strings);
 
     fs::write(&readme, [0xff]).unwrap();
     click("entry-1", cx);
     assert!(cx.debug_bounds("error").is_some());
     assert!(cx.debug_bounds("file-view").is_some());
 
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    cx.simulate_keystrokes(keymap::OPEN_FOLDER);
     choose(&repository, cx);
     assert!(cx.debug_bounds("error").is_none());
     assert!(cx.debug_bounds("file-view").is_none());

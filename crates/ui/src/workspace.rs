@@ -1,28 +1,34 @@
+mod actions;
 mod changes;
 mod diffs;
 mod entries;
 mod names;
+mod notices;
+mod panels;
+mod reverts;
+mod reviews;
 
-use std::{
-    fmt::Display,
-    path::{Path, PathBuf},
-    time::Instant,
-};
+use std::{collections::HashMap, fmt::Display, path::PathBuf, time::Instant};
 
 use gpui::{
-    App, Context, DragMoveEvent, FocusHandle, Focusable, PathPromptOptions, Pixels,
+    App, Context, DragMoveEvent, Entity, FocusHandle, Focusable, PathPromptOptions, Pixels,
     UniformListScrollHandle, Window, div, prelude::*,
 };
 use names::FullName;
 pub use names::Part;
-use project::Project;
+use notices::Notice;
+use panels::Panels;
+use project::{Project, Revert};
 
 use crate::{
-    chat_sidebar, file_icon,
+    chat_sidebar,
+    diff_view::{DiffView, Folding, Start},
+    file_icon,
     file_view::FileView,
     island, main_area,
-    menu::{HideFullName, NextChange, OpenFolder, PreviousChange, UseIconPack},
+    menu::{OpenFolder, UseIconPack},
     reveal::Reveal,
+    review::Review,
     sidebar::{self, ResizeSidebar},
     theme,
 };
@@ -30,9 +36,17 @@ use crate::{
 pub struct Workspace {
     pub project: Option<Project>,
     pub open_file: Option<FileView>,
+    pub open_diff: Option<Entity<DiffView>>,
+    pub review: Entity<Review>,
+    open_path: Option<PathBuf>,
+    pub panels: Panels,
+    pub changes_scroll: UniformListScrollHandle,
+    places: HashMap<PathBuf, (Start, Folding)>,
+    reverts: Vec<Revert>,
+    notice: Option<Notice>,
     selected_chat: usize,
     sidebar_width: Pixels,
-    scroll: UniformListScrollHandle,
+    pub scroll: UniformListScrollHandle,
     reveal: Option<Reveal>,
     full_name: Option<FullName>,
     full_name_hidden_at: Option<Instant>,
@@ -45,6 +59,14 @@ impl Workspace {
         let mut workspace = Self {
             project: None,
             open_file: None,
+            open_diff: None,
+            open_path: None,
+            review: cx.new(|_| Review::default()),
+            panels: Panels::default(),
+            changes_scroll: UniformListScrollHandle::new(),
+            places: HashMap::new(),
+            reverts: Vec::new(),
+            notice: None,
             selected_chat: 0,
             sidebar_width: sidebar::DEFAULT_WIDTH,
             scroll: UniformListScrollHandle::new(),
@@ -57,13 +79,9 @@ impl Workspace {
         if let Some(folder) = folder {
             workspace.open_folder(folder, cx);
         }
+        Self::watch_review(&workspace.review, cx);
         Self::watch_changes(cx);
         workspace
-    }
-
-    pub fn is_open(&self, path: &Path) -> bool {
-        let open_file = self.open_file.as_ref();
-        open_file.is_some_and(|view| view.file.path == path)
     }
 
     pub fn select_chat(&mut self, index: usize, cx: &mut Context<Self>) {
@@ -77,23 +95,27 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let window_width = window.viewport_size().width;
-        self.sidebar_width = sidebar::fit_width(
-            window_width - island::MARGIN - drag.event.position.x,
-            window_width,
-        );
+        let width = window.viewport_size().width - island::MARGIN - drag.event.position.x;
+        self.sidebar_width = self.limit_sidebar(width, window);
         cx.notify();
     }
 
     fn open_folder(&mut self, folder: PathBuf, cx: &mut Context<Self>) {
-        let result = Project::open(&folder).map(|project| self.show_project(project));
+        let result = Project::open(&folder).map(|project| self.show_project(project, cx));
         self.show_result(result, cx);
         self.refresh_changes(cx).detach();
     }
 
-    fn show_project(&mut self, project: Project) {
+    fn show_project(&mut self, project: Project, cx: &mut Context<Self>) {
         self.project = Some(project);
         self.open_file = None;
+        self.open_diff = None;
+        self.open_path = None;
+        self.places.clear();
+        self.reverts.clear();
+        self.notice = None;
+        self.review
+            .update(cx, |review, _| *review = Review::default());
         self.scroll = UniformListScrollHandle::new();
         self.reveal = None;
         self.full_name = None;
@@ -144,30 +166,26 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sidebar_width = sidebar::fit_width(self.sidebar_width, window.viewport_size().width);
+        let sidebar_width = self.limit_sidebar(self.sidebar_width, window);
         let frame = self.next_frame(window, cx);
-        div()
+        let chat = self
+            .shows_chat()
+            .then(|| chat_sidebar::render(self.selected_chat, cx));
+        let sidebar = self.panels.shows_sidebar;
+        let sidebar = sidebar.then(|| sidebar::render(self, sidebar_width, frame, cx));
+        self.handle_actions(div(), cx)
             .size_full()
             .flex()
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
             .on_action(cx.listener(Self::use_icon_pack))
-            .on_action(cx.listener(|this, _: &HideFullName, _, cx| this.dismiss_full_name(cx)))
-            .on_action(cx.listener(|this, _: &NextChange, _, cx| this.go_to_next_change(cx)))
-            .on_action(cx.listener(|this, _: &PreviousChange, _, cx| {
-                this.go_to_previous_change(cx);
-            }))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())
             .text_sm()
-            .child(chat_sidebar::render(self.selected_chat, cx))
+            .children(chat)
             .child(main_area::render(self, cx))
-            .children(
-                self.project.as_ref().map(|project| {
-                    sidebar::render(project, sidebar_width, frame, &self.scroll, cx)
-                }),
-            )
+            .children(sidebar.flatten())
     }
 }
 

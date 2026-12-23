@@ -1,3 +1,4 @@
+pub mod identity;
 mod lines;
 mod words;
 
@@ -20,23 +21,37 @@ pub enum ChangeKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Side {
+pub struct HunkSide {
     pub lines: Range<usize>,
     pub words: Vec<(usize, Range<usize>)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hunk {
-    pub old: Side,
-    pub new: Side,
+    pub old: HunkSide,
+    pub new: HunkSide,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Whitespace {
+    #[default]
+    Compared,
+    Ignored,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HiddenDifference {
+    LineEndings,
+    Whitespace,
 }
 
 pub struct FileDiff {
     pub path: PathBuf,
+    pub is_new: bool,
     pub old: Vec<String>,
     pub new: Vec<String>,
     pub hunks: Vec<Hunk>,
-    pub only_line_endings_differ: bool,
+    pub hidden_difference: Option<HiddenDifference>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -70,22 +85,38 @@ impl Version {
 }
 
 impl FileDiff {
-    pub fn read(path: &Path) -> io::Result<Self> {
+    pub fn read(path: &Path, whitespace: Whitespace) -> io::Result<Self> {
         let (old, new) = read_sides(path).map_err(|error| cannot_read(path, error))?;
-        Ok(Self::compare(path, &old, &new, TIME_LIMIT))
+        let is_new = old.is_none();
+        let old = old.unwrap_or_default();
+        Ok(Self {
+            is_new,
+            ..Self::compare(path, &old, &new, whitespace, TIME_LIMIT)
+        })
     }
 
-    fn compare(path: &Path, old: &str, new: &str, limit: Duration) -> Self {
+    pub fn change_ids(&self) -> Vec<u64> {
+        identity::identify(self)
+    }
+
+    fn compare(path: &Path, old: &str, new: &str, whitespace: Whitespace, limit: Duration) -> Self {
         let deadline = Instant::now() + limit;
         let old_lines: Vec<String> = old.lines().map(str::to_owned).collect();
         let new_lines: Vec<String> = new.lines().map(str::to_owned).collect();
-        let mut hunks = lines::compare(&old_lines, &new_lines, deadline);
+        let mut hunks = lines::compare(&old_lines, &new_lines, whitespace, deadline);
         for hunk in &mut hunks {
-            words::compare(hunk, &old_lines, &new_lines, deadline);
+            words::compare(hunk, (&old_lines, &new_lines), whitespace, deadline);
         }
         Self {
             path: path.to_path_buf(),
-            only_line_endings_differ: hunks.is_empty() && old != new,
+            is_new: false,
+            hidden_difference: (hunks.is_empty() && old != new).then_some(
+                if old_lines == new_lines {
+                    HiddenDifference::LineEndings
+                } else {
+                    HiddenDifference::Whitespace
+                },
+            ),
             old: old_lines,
             new: new_lines,
             hunks,
@@ -93,9 +124,11 @@ impl FileDiff {
     }
 }
 
-fn read_sides(path: &Path) -> io::Result<(String, String)> {
+pub fn read_sides(path: &Path) -> io::Result<(Option<String>, String)> {
     let committed = Committed::find(path);
-    let old = committed.map_or(Ok(String::new()), |committed| committed.read(path))?;
+    let old = committed
+        .map(|committed| committed.read(path))
+        .transpose()?;
     let new = match file::read_text(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => String::new(),
         result => result?,

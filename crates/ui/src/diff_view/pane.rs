@@ -1,43 +1,28 @@
 use std::{collections::HashMap, ops::Range};
 
-use gpui::{
-    Context, Div, ListHorizontalSizingBehavior, ScrollHandle, Task, UniformListScrollHandle, div,
-    prelude::*, uniform_list,
-};
+use gpui::{Context, ScrollHandle, Task, UniformListScrollHandle};
 use highlight::Span;
-use project::{ChangeKind, File, FileDiff};
+use project::{File, FileDiff};
 
-use super::DiffView;
+use super::{DiffView, side::Side};
 use crate::{
-    code::{self, LINE_HEIGHT},
     highlighting::{self, Batch},
-    tabs, theme,
+    tabs,
 };
 
-#[derive(Clone, Copy)]
-pub enum Side {
-    Old,
-    New,
+pub struct Change {
+    pub index: usize,
+    pub words: Vec<Range<usize>>,
 }
 
 pub struct Pane {
-    side: Side,
+    pub side: Side,
     pub lines: Vec<String>,
-    changes: HashMap<usize, Vec<Range<usize>>>,
-    highlights: Vec<Vec<Span>>,
+    pub changes: HashMap<usize, Change>,
+    pub highlights: Vec<Vec<Span>>,
     highlighted: usize,
-    longest_line: Option<usize>,
-    scroll: UniformListScrollHandle,
+    pub scroll: UniformListScrollHandle,
     _highlighting: Task<()>,
-}
-
-impl Side {
-    fn name(self) -> &'static str {
-        match self {
-            Self::Old => "old",
-            Self::New => "new",
-        }
-    }
 }
 
 impl Pane {
@@ -49,10 +34,7 @@ impl Pane {
     ) -> Self {
         let file = File {
             path: diff.path.clone(),
-            lines: match side {
-                Side::Old => diff.old.clone(),
-                Side::New => diff.new.clone(),
-            },
+            lines: side.source(diff).to_vec(),
         };
         let changes = find_changes(side, diff, &file.lines);
         let lines: Vec<String> = file.lines.iter().map(|line| tabs::expand(line)).collect();
@@ -68,7 +50,6 @@ impl Pane {
                 .as_ref()
                 .map_or_else(Vec::new, |last| last.reuse(&lines)),
             highlighted: 0,
-            longest_line: code::longest_line(&lines),
             scroll: last.map_or_else(UniformListScrollHandle::new, |last| last.scroll),
             lines,
             _highlighting: highlighting,
@@ -79,43 +60,9 @@ impl Pane {
         self.scroll.0.borrow().base_handle.clone()
     }
 
-    pub fn render(&self, cx: &mut Context<DiffView>) -> impl IntoElement + use<> {
-        let side = self.side;
-        uniform_list(
-            side.name(),
-            self.lines.len(),
-            cx.processor(move |view, range: Range<usize>, _, _| {
-                let pane = view.pane(side);
-                pane.map_or_else(Vec::new, |pane| {
-                    range.map(|index| pane.render_line(index)).collect()
-                })
-            }),
-        )
-        .with_width_from_item(self.longest_line)
-        .with_horizontal_sizing_behavior(ListHorizontalSizingBehavior::Unconstrained)
-        .track_scroll(&self.scroll)
-        .flex_1()
-        .min_w_0()
-        .h_full()
-    }
-
-    fn render_line(&self, index: usize) -> Div {
-        let (line, side) = (&self.lines[index], self.side.name());
-        let spans = self.highlights.get(index).map_or(&[][..], Vec::as_slice);
-        let code = match self.changes.get(&index) {
-            Some(words) => {
-                code::render_change(line, spans, words, theme::change(ChangeKind::Modified))
-            }
-            None => code::render(line, spans),
-        };
-        div()
-            .debug_selector(|| format!("{side}-line-{index}"))
-            .h(LINE_HEIGHT)
-            .flex()
-            .pl_5()
-            .pr_4()
-            .whitespace_nowrap()
-            .child(div().flex_none().child(code))
+    pub fn is_reviewed(&self, line: usize, reviewed: &[bool]) -> bool {
+        let change = self.changes.get(&line);
+        change.is_some_and(|change| reviewed.get(change.index) == Some(&true))
     }
 
     #[cfg(test)]
@@ -149,25 +96,23 @@ impl Pane {
     }
 }
 
-fn find_changes(
-    side: Side,
-    diff: &FileDiff,
-    lines: &[String],
-) -> HashMap<usize, Vec<Range<usize>>> {
-    let mut changes: HashMap<usize, Vec<_>> = HashMap::new();
-    for hunk in &diff.hunks {
+fn find_changes(side: Side, diff: &FileDiff, lines: &[String]) -> HashMap<usize, Change> {
+    let mut changes = HashMap::new();
+    for (index, hunk) in diff.hunks.iter().enumerate() {
         let part = match side {
             Side::Old => &hunk.old,
             Side::New => &hunk.new,
         };
-        changes.extend(part.lines.clone().map(|line| (line, Vec::new())));
-        for (line, range) in &part.words {
-            changes.entry(*line).or_default().push((range.clone(), ()));
+        for line in part.lines.clone() {
+            let words = part
+                .words
+                .iter()
+                .filter(|(word_line, _)| *word_line == line);
+            let words = words.map(|(_, range)| (range.clone(), ())).collect();
+            let words = tabs::shift(&lines[line], words).into_iter();
+            let words = words.map(|(range, ())| range).collect();
+            changes.insert(line, Change { index, words });
         }
     }
-    let shifted = changes.into_iter().map(|(line, words)| {
-        let words = tabs::shift(&lines[line], words);
-        (line, words.into_iter().map(|(range, ())| range).collect())
-    });
-    shifted.collect()
+    changes
 }
