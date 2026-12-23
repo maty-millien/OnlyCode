@@ -67,13 +67,24 @@ fn finds_text_in_folded_lines(cx: &mut TestAppContext) {
 
 #[gpui::test]
 fn reverts_a_change_and_undoes_it(cx: &mut TestAppContext) {
-    let files = [("a.md", "1\n2\n3\n", "1\nx\n3\n"), ("new.md", "", "new\n")];
+    let files = [
+        ("a.md", "1\n2\n3\n", "1\nx\n3\ny\n"),
+        ("new.md", "", "new\n"),
+    ];
     let (folder, mut window) = open_changes(&files, 1400., cx);
     let cx = &mut window;
     let workspace = cx.update(|window, _| window.root::<Workspace>().unwrap().unwrap());
     let read = || fs::read_to_string(folder.path().join("a.md")).unwrap();
-    press("revert-0", cx);
-    draw(cx);
+    let revert_line = |line, cx: &mut VisualTestContext| {
+        let line = cx.debug_bounds(line).unwrap().center();
+        cx.simulate_mouse_down(line, MouseButton::Right, Modifiers::default());
+        draw(cx);
+        press("menu-Revert", cx);
+        draw(cx);
+    };
+    revert_line("new-line-3", cx);
+    assert_eq!(read(), "1\nx\n3\n");
+    revert_line("new-line-1", cx);
     assert_eq!(read(), "1\n2\n3\n");
     assert!(is_shown("notice-Reverted", cx) && is_shown("diff-message", cx));
     press("undo-revert", cx);
@@ -104,7 +115,10 @@ fn reverts_a_change_and_undoes_it(cx: &mut TestAppContext) {
     assert!(is_shown("error", cx));
     press("change-1", cx);
     draw(cx);
-    assert!(!is_shown("revert-0", cx));
+    let line = cx.debug_bounds("new-line-0").unwrap().center();
+    cx.simulate_mouse_down(line, MouseButton::Right, Modifiers::default());
+    draw(cx);
+    assert!(is_shown("context-menu", cx) && !is_shown("menu-Revert", cx));
 }
 
 #[gpui::test]

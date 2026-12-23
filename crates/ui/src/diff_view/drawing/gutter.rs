@@ -9,54 +9,32 @@ use crate::diff_view::{
 use crate::{
     checkbox::{self, Mark},
     code::Metrics,
-    icon,
-    menu::{RevertChange, ToggleReviewed},
-    theme, tooltip,
+    menu::ToggleReviewed,
+    tooltip,
 };
 
 pub const CHECK_WIDTH: Pixels = px(24.);
-const REVERT_WIDTH: Pixels = px(24.);
+const CONNECTOR_WIDTH: Pixels = px(24.);
 const BUTTON_SIZE: Pixels = px(20.);
-const ARROW: &[u8] = include_bytes!("../../../../../assets/icons/interface/arrow-right.svg");
 
 pub struct Gutter {
     pub width: Pixels,
     check_left: Pixels,
-    revert_left: Option<Pixels>,
     check_column: Column,
-    revert_column: Column,
 }
 
 impl Gutter {
     pub fn new(content: &Content, metrics: Metrics) -> Self {
         let column = |side| Column::new(content, side, metrics);
-        let can_revert = content.can_revert();
-        match content.columns() {
-            Columns::Both => {
-                let old = column(Side::Old).width();
-                let check_left = old + REVERT_WIDTH;
-                Self {
-                    width: check_left + CHECK_WIDTH + column(Side::New).width(),
-                    check_left,
-                    revert_left: can_revert.then_some(old),
-                    check_column: column(Side::New),
-                    revert_column: column(Side::Old),
-                }
-            }
-            Columns::Only(side) => {
-                let revert = if can_revert {
-                    REVERT_WIDTH
-                } else {
-                    Pixels::ZERO
-                };
-                Self {
-                    width: CHECK_WIDTH + revert + column(side).width(),
-                    check_left: Pixels::ZERO,
-                    revert_left: can_revert.then_some(CHECK_WIDTH),
-                    check_column: column(side),
-                    revert_column: column(side),
-                }
-            }
+        let (check_left, side) = match content.columns() {
+            Columns::Both => (column(Side::Old).width() + CONNECTOR_WIDTH, Side::New),
+            Columns::Only(side) => (Pixels::ZERO, side),
+        };
+        let check_column = column(side);
+        Self {
+            width: check_left + CHECK_WIDTH + check_column.width(),
+            check_left,
+            check_column,
         }
     }
 
@@ -81,10 +59,6 @@ impl Gutter {
             if is_visible(top) {
                 let check = render_check(index, is_read, index == current, cx);
                 gutter = gutter.child(place(check, self.check_left, top));
-            }
-            let top = self.revert_column.top(hunk);
-            if let Some(left) = self.revert_left.filter(|_| is_visible(top)) {
-                gutter = gutter.child(place(render_revert(index, cx), left, top));
             }
         }
         gutter
@@ -118,20 +92,4 @@ fn render_check(
     .on_click(cx.listener(move |view, _, _, cx| {
         view.toggle(index, cx);
     }))
-}
-
-fn render_revert(index: usize, cx: &mut Context<DiffView>) -> Stateful<Div> {
-    div()
-        .id(("revert", index))
-        .debug_selector(|| format!("revert-{index}"))
-        .size(BUTTON_SIZE)
-        .flex()
-        .items_center()
-        .justify_center()
-        .rounded_md()
-        .cursor_pointer()
-        .hover(|style| style.bg(theme::border()))
-        .tooltip(tooltip::for_action("Revert Change", &RevertChange))
-        .on_click(cx.listener(move |view, _, _, cx| view.revert(index, cx)))
-        .child(icon::render("revert", ARROW).size(px(14.)))
 }
