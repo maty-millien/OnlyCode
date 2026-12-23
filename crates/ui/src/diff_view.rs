@@ -1,116 +1,100 @@
-mod alignment;
-mod blocks;
+mod content;
+mod context_menu;
+mod drawing;
 mod layout;
+mod loading;
+mod navigating;
 mod pane;
+mod reverting;
+mod reviewing;
+mod row_list;
+mod rows;
 mod scrolling;
+mod search;
+mod selection;
+mod side;
+mod viewport;
 
-use std::{path::PathBuf, rc::Rc};
+use std::{path::PathBuf, sync::Arc};
 
-use gpui::{Context, Div, ScrollEvent, SharedString, Task, Window, div, prelude::*};
-use project::{FileDiff, Hunk, Version};
+use gpui::{
+    Context, Entity, EventEmitter, MouseButton, ScrollEvent, SharedString, Task, Window, div,
+    prelude::*,
+};
+use project::{FileDiff, Version, Whitespace};
 
-use crate::{code, theme};
-use alignment::Alignment;
-use layout::{render_message, render_panes};
-use pane::{Pane, Side};
+use crate::{code::Metrics, review::Review, theme};
+use content::Content;
+use context_menu::ContextMenu;
+pub use navigating::Start;
+use pane::Pane;
+pub use rows::folding::Folding;
 use scrolling::Scrolling;
+use search::Search;
+use selection::{Selection, selecting::Drag};
+use side::Side;
+
+pub enum Event {
+    OpenFile,
+    Revert(Arc<FileDiff>, usize),
+}
 
 pub struct DiffView {
-    path: PathBuf,
-    version: Option<Version>,
+    pub path: PathBuf,
+    review: Entity<Review>,
+    version: Option<(Version, Whitespace)>,
     content: Option<Result<Content, SharedString>>,
+    start: Option<Start>,
     scrolling: Scrolling,
+    folding: Folding,
+    selection: Option<Selection>,
+    drag: Option<Drag>,
+    search: Search,
+    menu: Option<ContextMenu>,
     loading: Option<Task<()>>,
+    is_slow: bool,
 }
 
-struct Content {
-    old: Pane,
-    new: Pane,
-    hunks: Rc<[Hunk]>,
-    alignment: Alignment,
-    only_line_endings_differ: bool,
-}
+impl EventEmitter<Event> for DiffView {}
 
 impl DiffView {
-    pub fn new(path: PathBuf, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        path: PathBuf,
+        review: Entity<Review>,
+        start: Start,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        cx.observe(&review, |_, _, cx| cx.notify()).detach();
         let mut view = Self {
             path,
+            review,
             version: None,
             content: None,
+            start: Some(start),
             scrolling: Scrolling::default(),
+            folding: Folding::default(),
+            selection: None,
+            drag: None,
+            search: Search::default(),
+            menu: None,
             loading: None,
+            is_slow: false,
         };
         view.refresh(cx);
+        view.watch_slowness(cx);
         view
     }
 
-    pub fn change_count(&self) -> Option<usize> {
-        self.content().map(|content| content.hunks.len())
+    pub fn folding(&self) -> &Folding {
+        &self.folding
     }
 
-    pub fn go_to_next_change(&mut self, cx: &mut Context<Self>) {
-        self.scrolling.go_to_next_change(self.change_count());
-        cx.notify();
+    pub fn restore_folding(&mut self, folding: Folding) {
+        self.folding = folding;
     }
 
-    pub fn go_to_previous_change(&mut self, cx: &mut Context<Self>) {
-        self.scrolling.go_to_previous_change();
-        cx.notify();
-    }
-
-    pub fn refresh(&mut self, cx: &mut Context<Self>) {
-        if self.loading.is_some() {
-            return;
-        }
-        let (path, last_version) = (self.path.clone(), self.version.clone());
-        let work = cx.background_spawn(async move {
-            let version = Version::read(&path);
-            let is_new = last_version.as_ref() != Some(&version);
-            is_new.then(|| (version, FileDiff::read(&path)))
-        });
-        self.loading = Some(cx.spawn(async move |this, cx| {
-            let loaded = work.await;
-            this.update(cx, |this, cx| {
-                this.loading = None;
-                if let Some((version, diff)) = loaded {
-                    this.version = Some(version);
-                    this.show(diff, cx);
-                }
-            })
-            .ok();
-        }));
-    }
-
-    fn show(&mut self, diff: std::io::Result<FileDiff>, cx: &mut Context<Self>) {
-        let last = self.content.take().and_then(Result::ok);
-        self.content = Some(match diff {
-            Ok(diff) => Ok(self.prepare(diff, last, cx)),
-            Err(error) => Err(error.to_string().into()),
-        });
-        cx.notify();
-    }
-
-    fn prepare(
-        &mut self,
-        diff: FileDiff,
-        last: Option<Content>,
-        cx: &mut Context<Self>,
-    ) -> Content {
-        let alignment = Alignment::new(&diff);
-        let (old, new) = match last {
-            Some(last) => {
-                self.scrolling.keep_place(&last.alignment, &alignment);
-                (Some(last.old), Some(last.new))
-            }
-            None => (None, None),
-        };
-        Content {
-            old: Pane::new(Side::Old, &diff, old, cx),
-            new: Pane::new(Side::New, &diff, new, cx),
-            hunks: diff.hunks.into(),
-            alignment,
-            only_line_endings_differ: diff.only_line_endings_differ,
-        }
+    pub fn has_file(&self) -> bool {
+        self.content().is_none_or(|content| content.has_file)
     }
 
     fn content(&self) -> Option<&Content> {
@@ -125,41 +109,17 @@ impl DiffView {
         })
     }
 
-    fn pane(&self, side: Side) -> Option<&Pane> {
-        let content = self.content()?;
-        Some(match side {
-            Side::Old => &content.old,
-            Side::New => &content.new,
-        })
-    }
-
     fn scroll(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
         self.scrolling
             .scroll(event.delta.pixel_delta(window.line_height()));
         cx.notify();
     }
-
-    fn render_content(&mut self, cx: &mut Context<Self>) -> Div {
-        match &self.content {
-            None => div(),
-            Some(Err(message)) => render_message(message.clone()),
-            Some(Ok(content)) if content.hunks.is_empty() => {
-                render_message(if content.only_line_endings_differ {
-                    "Only the line endings changed".into()
-                } else {
-                    "No changes since the last commit".into()
-                })
-            }
-            Some(Ok(content)) => {
-                self.scrolling.apply(content);
-                render_panes(content, cx)
-            }
-        }
-    }
 }
 
 impl Render for DiffView {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let metrics = Metrics::read(cx);
+        let stop = |view: &mut Self| view.drag = None;
         div()
             .debug_selector(|| "diff-view".into())
             .relative()
@@ -168,12 +128,25 @@ impl Render for DiffView {
             .mb_4()
             .flex()
             .font_family(theme::CODE_FONT)
-            .text_size(code::FONT_SIZE)
-            .line_height(code::LINE_HEIGHT)
-            .child(self.scrolling.measure())
-            .child(self.render_content(cx).size_full())
+            .text_size(metrics.font_size)
+            .line_height(metrics.line_height)
+            .on_mouse_move(cx.listener(Self::drag))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(move |view, _, _, _| stop(view)),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(move |view, _, _, _| stop(view)),
+            )
+            .child(self.scrolling.viewport.measure())
+            .child(self.render_content(window, cx).size_full())
+            .children(search::bar::render(self, cx))
+            .children(self.render_menu(cx))
     }
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub use tests::show_everything;

@@ -1,19 +1,23 @@
+mod changed_file;
 mod changes;
 mod committed;
 mod diff;
 mod directory;
 mod file;
 mod git;
+mod revert;
 
 use std::{
     io,
     path::{Path, PathBuf},
 };
 
+pub use changed_file::ChangedFile;
 pub use changes::{Changes, Status};
-pub use diff::{ChangeKind, FileDiff, Hunk, Side, Version};
+pub use diff::{ChangeKind, FileDiff, HiddenDifference, Hunk, HunkSide, Version, Whitespace};
 pub use directory::Entry;
 pub use file::File;
+pub use revert::Revert;
 
 pub struct Project {
     root: PathBuf,
@@ -45,10 +49,6 @@ impl Project {
 
     pub fn status(&self, entry: &Entry) -> Option<Status> {
         self.changes.status(&entry.path)
-    }
-
-    pub fn has_changes(&self, path: &Path) -> bool {
-        self.changes.status(path).is_some()
     }
 
     pub fn update_changes(&mut self, changes: Changes) -> bool {

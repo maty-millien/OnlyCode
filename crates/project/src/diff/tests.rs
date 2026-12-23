@@ -3,7 +3,13 @@ use super::*;
 type Lines = (Range<usize>, Range<usize>);
 
 fn compare(old: &str, new: &str) -> FileDiff {
-    FileDiff::compare(Path::new("a.txt"), old, new, Duration::from_secs(60))
+    FileDiff::compare(
+        Path::new("a.txt"),
+        old,
+        new,
+        Whitespace::Compared,
+        Duration::from_secs(60),
+    )
 }
 
 fn lines(diff: &FileDiff) -> Vec<Lines> {
@@ -13,7 +19,7 @@ fn lines(diff: &FileDiff) -> Vec<Lines> {
         .collect()
 }
 
-fn words<'a>(lines: &'a [String], side: &Side) -> Vec<&'a str> {
+fn words<'a>(lines: &'a [String], side: &HunkSide) -> Vec<&'a str> {
     let words = side.words.iter();
     words
         .map(|(line, range)| &lines[*line][range.clone()])
@@ -40,11 +46,12 @@ fn finds_changed_lines() {
     for (old, new, expected) in cases {
         let diff = compare(old, new);
         assert_eq!(lines(&diff), expected, "{old:?} -> {new:?}");
-        assert!(!diff.only_line_endings_differ);
+        assert_eq!(diff.hidden_difference, None);
     }
     for (old, new) in [("a\r\n", "a\n"), ("a\n", "a")] {
         let diff = compare(old, new);
-        assert!(diff.hunks.is_empty() && diff.only_line_endings_differ);
+        assert!(diff.hunks.is_empty());
+        assert_eq!(diff.hidden_difference, Some(HiddenDifference::LineEndings));
     }
     let kinds =
         [("", "a"), ("a", ""), ("a", "b")].map(|(old, new)| compare(old, new).hunks[0].kind());
@@ -82,7 +89,13 @@ fn finds_changed_words() {
 fn stays_correct_without_time() {
     let old: String = (0..2000).map(|line| format!("{}\n", line % 7)).collect();
     let new: String = (0..2000).map(|line| format!("{}\n", line % 5)).collect();
-    let diff = FileDiff::compare(Path::new("a.txt"), &old, &new, Duration::ZERO);
+    let diff = FileDiff::compare(
+        Path::new("a.txt"),
+        &old,
+        &new,
+        Whitespace::Compared,
+        Duration::ZERO,
+    );
     let mut rebuilt = Vec::new();
     let mut start = 0;
     for hunk in &diff.hunks {
@@ -92,4 +105,30 @@ fn stays_correct_without_time() {
     }
     rebuilt.extend_from_slice(&diff.old[start..]);
     assert_eq!(rebuilt, diff.new);
+}
+
+#[test]
+fn recognizes_a_change_that_moved() {
+    let ids = |new: &str| compare("a\nb\nc\nd\n", new).change_ids();
+    let first = ids("a\nb\nX\nd\n");
+    assert_eq!(ids("more\na\nb\nX\nd\n")[1], first[0]);
+    assert_ne!(ids("a\nb\nY\nd\n"), first);
+    assert_ne!(ids("a\nb\nd\n"), first);
+    let twice = ids("X\na\nX\nb\nc\nd\n");
+    assert_ne!(twice[0], twice[1]);
+}
+
+#[test]
+fn ignores_whitespace_on_request() {
+    let ignore = |old: &str, new: &str| {
+        let limit = Duration::from_secs(60);
+        FileDiff::compare(Path::new("a.txt"), old, new, Whitespace::Ignored, limit)
+    };
+    let diff = ignore("if a {\nb();\n}\n", "if a {\n\tb( );\n}\n");
+    assert!(diff.hunks.is_empty());
+    assert_eq!(diff.hidden_difference, Some(HiddenDifference::Whitespace));
+    let diff = ignore("a\nlet  b = 1;\n", " a\nlet b = 2;\n");
+    assert_eq!(diff.hunks.len(), 1);
+    assert_eq!(diff.hunks[0].new.words, [(1, 8..9)]);
+    assert_eq!(ignore("a\n", "a\n").hidden_difference, None);
 }

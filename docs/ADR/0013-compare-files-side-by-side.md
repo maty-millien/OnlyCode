@@ -11,11 +11,11 @@ Agents change files, and the user needs to review what they did. The look of the
 
 **What is compared.** The last commit, on the left, and the file on disk, on the right. This is what the colors of the sidebar already mean. Comparing with the index would show nothing for a file that is fully staged.
 
-**Opening.** A click on a changed file opens its diff. A switch in the header shows the plain file.
+**Opening.** The list of changes opens the diff, and the list of files opens the plain file. See ADR 0014.
 
 **Data.** `project` reads the committed file with `git cat-file --filters`, so that both sides have the line endings and filters of the checkout. Lines and words are compared with `similar`, which accepts a time limit: after 500 ms the result is less precise but still correct. Words are split by our own function, because `similar` only splits them at spaces.
 
-**Scrolling.** No empty lines are added. One position drives both columns: where one side has more lines, the other one waits. The lines a third of the way down the view are the ones kept side by side. The curves are drawn from the positions of both columns, in the same frame.
+**Scrolling.** No empty lines are added. One position, counted in rows, drives both columns: where one side has more lines, the other one waits. The lines a third of the way down the view are the ones kept side by side. The curves are drawn from the positions of both columns, in the same frame.
 
 **Colors.** They are mixed from the colors of the theme. Changed lines are pale, and only the changed words, line numbers and curves are stronger, so that the code stays readable. Removed lines are gray, as in JetBrains.
 
@@ -25,7 +25,5 @@ Agents change files, and the user needs to review what they did. The look of the
 
 ## Consequences
 
-- Deleted files have no diff yet, because the sidebar does not list them.
-- Two columns are narrow in a small window. Long lines scroll sideways, each column on its own.
 - Git filters run when a diff opens. With Git LFS this may download the committed file, in the background.
-- Unchanged code is not folded yet, and changes cannot be reverted or staged from the diff.
+- Folding and long lines are described in ADR 0016, and reverting in ADR 0017.

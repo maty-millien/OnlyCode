@@ -1,54 +1,13 @@
 use super::*;
-
-fn numbered(prefix: &str, count: usize) -> String {
-    (0..count)
-        .map(|line| format!("{prefix} {line}\n"))
-        .collect()
-}
-
-fn commit(folder: &TempDir) {
-    git(folder, &["init"]);
-    git(folder, &["add", "."]);
-    let identity = ["-c", "user.name=a", "-c", "user.email=a"];
-    let commit = ["-c", "commit.gpgsign=false", "commit", "-m", "first"];
-    git(folder, &[&identity[..], &commit[..]].concat());
-}
+use crate::diff_view::show_everything;
 
 fn open_changed_file(
     old: &str,
     new: &str,
     cx: &mut TestAppContext,
 ) -> (TempDir, VisualTestContext) {
-    let folder = tempfile::tempdir().unwrap();
-    fs::write(folder.path().join("a.md"), old).unwrap();
-    commit(&folder);
-    fs::write(folder.path().join("a.md"), new).unwrap();
-    let (_, mut window) = open_window(Some(folder.path().into()), cx);
-    window.simulate_resize(size(px(1400.), px(600.)));
-    window.run_until_parked();
-    click("entry-0", &mut window);
-    draw(&mut window);
-    (folder, window)
-}
-
-fn draw(cx: &mut VisualTestContext) {
-    for _ in 0..2 {
-        next_frame(Duration::from_millis(16), cx);
-    }
-}
-
-fn scroll(selector: &'static str, x: f32, y: f32, cx: &mut VisualTestContext) {
-    let position = cx.debug_bounds(selector).unwrap().center();
-    cx.simulate_event(ScrollEvent {
-        position,
-        delta: ScrollDelta::Pixels(point(px(x), px(y))),
-        ..Default::default()
-    });
-    cx.run_until_parked();
-}
-
-fn is_shown(selector: &'static str, cx: &mut VisualTestContext) -> bool {
-    cx.debug_bounds(selector).is_some()
+    cx.update(show_everything);
+    open_changes(&[("a.md", old, new)], 1400., cx)
 }
 
 #[gpui::test]
@@ -58,7 +17,7 @@ fn compares_a_changed_file_side_by_side(cx: &mut TestAppContext) {
     let old = format!("{same}{same}\tlast à\n");
     let (folder, mut window) = open_changed_file(&old, &new, cx);
     let cx = &mut window;
-    assert!(is_shown("changes-2", cx));
+    assert!(is_shown("reviewed-0-2", cx));
     assert_eq!(top("old-line-99", cx), top("new-line-99", cx));
     let view = cx.debug_bounds("diff-view").unwrap();
     let place = (top("new-line-100", cx) - view.top()) / view.size.height;
@@ -91,21 +50,47 @@ fn compares_a_changed_file_side_by_side(cx: &mut TestAppContext) {
     fs::write(folder.path().join("a.md"), format!("more\nmore\n{new}")).unwrap();
     refresh_changes(cx);
     draw(cx);
-    assert!(is_shown("changes-3", cx));
+    assert!(is_shown("reviewed-0-3", cx));
     assert_eq!(top("new-line-100", cx), new_top);
 
-    press("show-File", cx);
-    assert!(is_shown("line-0", cx) && !is_shown("diff-view", cx));
-    assert!(!is_shown("changes-3", cx));
-    press("show-Diff", cx);
-    assert!(is_shown("diff-view", cx) && !is_shown("line-0", cx));
+    scroll("new-line-100", 0., -20., cx);
+    cx.simulate_keystrokes("shift-f7 shift-f7");
+    draw(cx);
+    assert_eq!(top("new-line-0", cx), view.top());
+    cx.simulate_keystrokes("f7");
+    draw(cx);
+    scroll("new-line-105", 0., -20., cx);
+    cx.simulate_keystrokes("f7");
+    draw(cx);
+    assert!(is_shown("new-line-242", cx));
+    scroll("new-line-242", 0., -10_000., cx);
+    let end = top("new-line-230", cx);
+    scroll("new-line-242", 0., 100., cx);
+    assert_eq!(top("new-line-230", cx), end + px(100.));
+
+    let place = top("new-line-230", cx);
+    let mut moved: Vec<_> = new.split_inclusive('\n').collect();
+    moved[10..90].rotate_left(20);
+    let moved = format!("more\nmore\n{}", moved.concat());
+    fs::write(folder.path().join("a.md"), moved).unwrap();
+    refresh_changes(cx);
+    draw(cx);
+    assert!(is_shown("reviewed-0-5", cx));
+    assert_eq!(top("new-line-230", cx), place);
+
+    cx.simulate_keystrokes("f4");
+    draw(cx);
+    assert!(is_shown("line-230", cx) && !is_shown("diff-view", cx));
+    assert!(!is_shown("line-0", cx));
+    press("open-changes", cx);
+    assert!(is_shown("diff-view", cx) && !is_shown("line-230", cx));
 }
 
 #[gpui::test]
 fn explains_when_there_is_nothing_to_compare(cx: &mut TestAppContext) {
     let (folder, mut window) = open_changed_file("a\n", "b\n", cx);
     let cx = &mut window;
-    assert!(is_shown("changes-1", cx) && !is_shown("diff-message", cx));
+    assert!(is_shown("reviewed-0-1", cx) && !is_shown("diff-message", cx));
     let path = folder.path().join("a.md");
     for content in [&b"a\n"[..], b"a\r\n", &[0xff]] {
         fs::write(&path, content).unwrap();
@@ -113,11 +98,16 @@ fn explains_when_there_is_nothing_to_compare(cx: &mut TestAppContext) {
         assert!(is_shown("diff-message", cx));
         assert!(!is_shown("old-line-0", cx));
     }
-    press("show-File", cx);
+    fs::write(&path, "").unwrap();
+    refresh_changes(cx);
+    assert!(is_shown("old-line-0", cx) && is_shown("open-file", cx));
+    fs::write(&path, [0xff]).unwrap();
+    refresh_changes(cx);
+    press("open-file", cx);
     assert!(is_shown("error", cx));
     fs::write(&path, "c\n").unwrap();
-    press("show-File", cx);
+    press("open-file", cx);
     assert!(is_shown("line-0", cx) && !is_shown("error", cx));
-    press("show-Diff", cx);
-    assert!(is_shown("changes-1", cx));
+    press("open-changes", cx);
+    assert!(is_shown("reviewed-0-1", cx));
 }

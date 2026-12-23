@@ -1,11 +1,40 @@
-use gpui::{Action, App, KeyBinding, Menu, MenuItem, actions};
+use gpui::{Action, App, Menu, MenuItem, actions};
 use icons::IconPack;
+use project::Whitespace;
 
-use crate::file_icon;
+use crate::{file_icon, settings};
 
 actions!(
     onlycode,
-    [HideFullName, NextChange, OpenFolder, PreviousChange, Quit]
+    [
+        CloseSearch,
+        Copy,
+        Find,
+        FindNext,
+        FindPrevious,
+        HideFullName,
+        NextChange,
+        NextFile,
+        OpenFile,
+        OpenFolder,
+        Paste,
+        PreviousChange,
+        PreviousFile,
+        Quit,
+        ResetZoom,
+        RevertChange,
+        ShowChanges,
+        ShowFiles,
+        ToggleChat,
+        ToggleFolds,
+        ToggleReviewed,
+        ToggleSidebar,
+        ToggleWhitespace,
+        ToggleWrap,
+        UndoRevert,
+        ZoomIn,
+        ZoomOut
+    ]
 );
 
 #[derive(Clone, PartialEq, Action)]
@@ -14,33 +43,53 @@ pub struct UseIconPack {
     pub name: String,
 }
 
-#[cfg(target_os = "macos")]
-pub const OPEN_FOLDER_KEY: &str = "cmd-o";
-#[cfg(not(target_os = "macos"))]
-pub const OPEN_FOLDER_KEY: &str = "ctrl-o";
-
-#[cfg(target_os = "macos")]
-const QUIT_KEY: &str = "cmd-q";
-#[cfg(not(target_os = "macos"))]
-const QUIT_KEY: &str = "ctrl-q";
-
-pub fn init(cx: &mut App) {
-    cx.on_action(|_: &Quit, cx| cx.quit());
-    cx.bind_keys([
-        KeyBinding::new(OPEN_FOLDER_KEY, OpenFolder, None),
-        KeyBinding::new("f7", NextChange, None),
-        KeyBinding::new("shift-f7", PreviousChange, None),
-        KeyBinding::new("escape", HideFullName, None),
-        KeyBinding::new(QUIT_KEY, Quit, None),
-    ]);
-}
-
 pub fn update(cx: &mut App) {
     cx.set_menus([
         Menu::new("OnlyCode").items([MenuItem::action("Quit OnlyCode", Quit)]),
         Menu::new("File").items([MenuItem::action("Open Folder…", OpenFolder)]),
-        Menu::new("View").items([MenuItem::submenu(icon_pack_menu(cx))]),
+        Menu::new("Edit").items([
+            MenuItem::action("Undo Revert", UndoRevert),
+            MenuItem::separator(),
+            MenuItem::action("Copy", Copy),
+            MenuItem::action("Find…", Find),
+        ]),
+        view_menu(cx),
+        review_menu(cx),
     ]);
+}
+
+fn view_menu(cx: &App) -> Menu {
+    Menu::new("View").items([
+        MenuItem::submenu(icon_pack_menu(cx)),
+        MenuItem::separator(),
+        MenuItem::action("Files", ShowFiles),
+        MenuItem::action("Changes", ShowChanges),
+        MenuItem::action("Show or Hide Chats", ToggleChat),
+        MenuItem::action("Show or Hide Files and Changes", ToggleSidebar),
+        MenuItem::separator(),
+        MenuItem::action("Bigger Code", ZoomIn),
+        MenuItem::action("Smaller Code", ZoomOut),
+        MenuItem::action("Default Code Size", ResetZoom),
+    ])
+}
+
+fn review_menu(cx: &App) -> Menu {
+    let settings = settings::get(cx);
+    let ignores_whitespace = settings.whitespace == Whitespace::Ignored;
+    Menu::new("Review").items([
+        MenuItem::action("Mark as Reviewed", ToggleReviewed),
+        MenuItem::action("Revert Change", RevertChange),
+        MenuItem::separator(),
+        MenuItem::action("Next Change", NextChange),
+        MenuItem::action("Previous Change", PreviousChange),
+        MenuItem::action("Next File", NextFile),
+        MenuItem::action("Previous File", PreviousFile),
+        MenuItem::action("Open File", OpenFile),
+        MenuItem::separator(),
+        MenuItem::action("Hide Unchanged Lines", ToggleFolds).checked(settings.folds_lines),
+        MenuItem::action("Wrap Long Lines", ToggleWrap).checked(settings.wraps_lines),
+        MenuItem::action("Ignore Whitespace", ToggleWhitespace).checked(ignores_whitespace),
+    ])
 }
 
 fn icon_pack_menu(cx: &App) -> Menu {

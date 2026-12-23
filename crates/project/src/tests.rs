@@ -1,4 +1,6 @@
 mod diffs;
+mod reverts;
+mod reviews;
 
 use super::*;
 use std::{fs, process::Command};
@@ -118,9 +120,10 @@ fn reports_what_it_cannot_read() {
     let path = folder.path().join("a.txt");
     fs::write(&path, "one\r\n\n\ttwo\n").unwrap();
     assert_eq!(File::read(&path).unwrap().lines, ["one", "", "\ttwo"]);
-    fs::write(&path, vec![b'a'; file::MAX_SIZE as usize]).unwrap();
+    let five_megabytes = 5 * 1024 * 1024;
+    fs::write(&path, vec![b'a'; five_megabytes]).unwrap();
     assert!(File::read(&path).is_ok());
-    let too_large = vec![b'a'; file::MAX_SIZE as usize + 1];
+    let too_large = vec![b'a'; five_megabytes + 1];
     for (content, reason) in [(too_large, "5 MB"), (vec![0xff], "text file")] {
         fs::write(&path, content).unwrap();
         let error = File::read(&path).err().unwrap().to_string();

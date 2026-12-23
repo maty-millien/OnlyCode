@@ -1,6 +1,7 @@
 use std::ops::Range;
 
-use project::FileDiff;
+use super::RowHunk;
+use crate::diff_view::side::Side;
 
 struct Segment {
     start: f32,
@@ -8,6 +9,7 @@ struct Segment {
     new: Range<f32>,
 }
 
+#[derive(Default)]
 pub struct Alignment {
     segments: Vec<Segment>,
     pub total: f32,
@@ -26,20 +28,20 @@ impl Segment {
 }
 
 impl Alignment {
-    pub fn new(diff: &FileDiff) -> Self {
+    pub fn new(hunks: &[RowHunk], old_count: usize, new_count: usize) -> Self {
         let mut alignment = Self {
             segments: Vec::new(),
             total: 0.,
-            old_count: diff.old.len() as f32,
-            new_count: diff.new.len() as f32,
+            old_count: old_count as f32,
+            new_count: new_count as f32,
         };
         let (mut old, mut new) = (0, 0);
-        for hunk in &diff.hunks {
-            alignment.push(old..hunk.old.lines.start, new..hunk.new.lines.start);
-            alignment.push(hunk.old.lines.clone(), hunk.new.lines.clone());
-            (old, new) = (hunk.old.lines.end, hunk.new.lines.end);
+        for hunk in hunks {
+            alignment.push(old..hunk.old.start, new..hunk.new.start);
+            alignment.push(hunk.old.clone(), hunk.new.clone());
+            (old, new) = (hunk.old.end, hunk.new.end);
         }
-        alignment.push(old..diff.old.len(), new..diff.new.len());
+        alignment.push(old..old_count, new..new_count);
         alignment
     }
 
@@ -50,9 +52,9 @@ impl Alignment {
         (clamp(old, self.old_count), clamp(new, self.new_count))
     }
 
-    pub fn start_of_change(&self, index: usize) -> f32 {
+    pub fn change(&self, index: usize) -> Range<f32> {
         let segment = self.segments.get(index * 2 + 1);
-        segment.map_or(0., |segment| segment.start)
+        segment.map_or(0.0..0., |it| it.start..it.start + it.length())
     }
 
     pub fn change_at(&self, position: f32) -> Option<usize> {
@@ -61,17 +63,25 @@ impl Alignment {
             .map(|index| index / 2)
     }
 
-    pub fn new_line_at(&self, position: f32) -> f32 {
-        self.lines_at(position).1
+    pub fn row_at(&self, side: Side, position: f32) -> f32 {
+        let (old, new) = self.lines_at(position);
+        match side {
+            Side::Old => old,
+            Side::New => new,
+        }
     }
 
-    pub fn position_of_new_line(&self, line: f32) -> f32 {
-        let after = self.segments.partition_point(|it| it.new.start <= line);
+    pub fn position_of_row(&self, side: Side, row: f32) -> f32 {
+        let rows = |segment: &Segment| match side {
+            Side::Old => segment.old.clone(),
+            Side::New => segment.new.clone(),
+        };
+        let after = self.segments.partition_point(|it| rows(it).start <= row);
         let Some(segment) = self.segments.get(after.saturating_sub(1)) else {
             return 0.;
         };
-        let lines = (segment.new.end - segment.new.start).max(1.);
-        let progress = ((line - segment.new.start) / lines).clamp(0., 1.);
+        let rows = rows(segment);
+        let progress = ((row - rows.start) / (rows.end - rows.start).max(1.)).clamp(0., 1.);
         segment.start + segment.length() * progress
     }
 
@@ -91,7 +101,9 @@ impl Alignment {
     }
 
     fn lines_at(&self, position: f32) -> (f32, f32) {
-        let segment = &self.segments[self.segment_at(position)];
+        let Some(segment) = self.segments.get(self.segment_at(position)) else {
+            return (0., 0.);
+        };
         let progress = segment.progress(position);
         let advance = |lines: &Range<f32>| lines.start + (lines.end - lines.start) * progress;
         (advance(&segment.old), advance(&segment.new))

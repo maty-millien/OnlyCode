@@ -34,12 +34,28 @@ pub fn status(status: Status) -> Rgba {
     }
 }
 
-pub fn change(kind: ChangeKind) -> Rgba {
-    mix(change_accent(kind), 0.26)
+pub fn accent() -> Rgba {
+    rgb(0x73d0ff)
 }
 
-pub fn pale_change(kind: ChangeKind) -> Rgba {
-    mix(change_accent(kind), 0.1)
+pub fn change(kind: ChangeKind, is_reviewed: bool) -> Rgba {
+    mix(change_accent(kind), if is_reviewed { 0.1 } else { 0.26 })
+}
+
+pub fn pale_change(kind: ChangeKind, is_reviewed: bool) -> Rgba {
+    mix(change_accent(kind), if is_reviewed { 0.04 } else { 0.1 })
+}
+
+pub fn mark(kind: ChangeKind, is_reviewed: bool) -> Rgba {
+    mix(change_accent(kind), if is_reviewed { 0.3 } else { 0.8 })
+}
+
+pub fn selection() -> Rgba {
+    rgb(0x3d5a80)
+}
+
+pub fn found(is_current: bool) -> Rgba {
+    rgb(if is_current { 0x8a6420 } else { 0x4d4326 })
 }
 
 fn change_accent(kind: ChangeKind) -> Rgba {
@@ -93,7 +109,7 @@ pub fn token(token: Token) -> Rgba {
 }
 
 pub fn line_number() -> Rgba {
-    rgb(0x5c6475)
+    rgb(0x828da1)
 }
 
 pub fn icon() -> Rgba {

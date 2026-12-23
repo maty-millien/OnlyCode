@@ -17,8 +17,8 @@ pub struct Committed {
 impl Committed {
     pub fn find(path: &Path) -> Option<Self> {
         let arguments = ["ls-tree", "-l", "-z", "HEAD"].map(OsString::from);
-        let name = relative_name("./", path)?;
-        let output = git::run(path.parent()?, &[&arguments[..], &[name]].concat())?;
+        let (folder, name) = locate("./", path)?;
+        let output = git::run(folder, &[&arguments[..], &[name]].concat())?;
         parse(&String::from_utf8_lossy(&output))
     }
 
@@ -41,14 +41,15 @@ impl Committed {
 
 fn read_content(path: &Path) -> Option<Vec<u8>> {
     let arguments = ["cat-file", "--filters"].map(OsString::from);
-    let name = relative_name("HEAD:./", path)?;
-    git::run(path.parent()?, &[&arguments[..], &[name]].concat())
+    let (folder, name) = locate("HEAD:./", path)?;
+    git::run(folder, &[&arguments[..], &[name]].concat())
 }
 
-fn relative_name(prefix: &str, path: &Path) -> Option<OsString> {
+fn locate<'a>(prefix: &str, path: &'a Path) -> Option<(&'a Path, OsString)> {
+    let folder = path.ancestors().skip(1).find(|folder| folder.is_dir())?;
     let mut name = OsString::from(prefix);
-    name.push(path.file_name()?);
-    Some(name)
+    name.push(path.strip_prefix(folder).ok()?);
+    Some((folder, name))
 }
 
 fn parse(line: &str) -> Option<Committed> {

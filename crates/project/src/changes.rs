@@ -1,16 +1,17 @@
 use std::{
-    collections::HashMap,
+    collections::{BTreeMap, HashMap},
     path::{Path, PathBuf},
 };
 
-use crate::git;
+use crate::{ChangedFile, Whitespace, git};
 
+const UNTRACKED: &str = "??";
 const STATUS_ARGUMENTS: [&str; 7] = [
     "status",
     "--porcelain=v1",
     "-z",
     "--no-renames",
-    "--untracked-files=no",
+    "--untracked-files=all",
     "--",
     ".",
 ];
@@ -22,9 +23,11 @@ pub enum Status {
     Conflicted,
 }
 
-#[derive(Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Changes {
     root: PathBuf,
+    head: Option<String>,
+    files: BTreeMap<PathBuf, Status>,
     statuses: HashMap<PathBuf, Status>,
 }
 
@@ -32,11 +35,13 @@ impl Changes {
     pub fn read(root: &Path) -> Self {
         let mut changes = Self {
             root: root.to_path_buf(),
+            head: read_head(root),
+            files: BTreeMap::new(),
             statuses: HashMap::new(),
         };
         if let Some((repository, output)) = read_git(root) {
-            for (status, path) in output.split('\0').filter_map(parse) {
-                changes.mark(&repository.join(path), status);
+            for (code, path) in output.split('\0').filter_map(parse) {
+                changes.add(repository.join(path), code);
             }
         }
         changes
@@ -48,6 +53,24 @@ impl Changes {
 
     pub fn status(&self, path: &Path) -> Option<Status> {
         self.statuses.get(path).copied()
+    }
+
+    pub fn read_files(&self, whitespace: Whitespace, last: &[ChangedFile]) -> Vec<ChangedFile> {
+        let files = self.files.iter();
+        files
+            .map(|(path, status)| {
+                ChangedFile::read(path, *status, self.head.as_deref(), whitespace, last)
+            })
+            .collect()
+    }
+
+    fn add(&mut self, path: PathBuf, code: &str) {
+        let status = find_status(code);
+        if code != UNTRACKED {
+            self.mark(&path, status);
+        }
+        let current = self.files.entry(path).or_insert(status);
+        *current = status.max(*current);
     }
 
     fn mark(&mut self, path: &Path, status: Status) {
@@ -68,13 +91,21 @@ fn read_git(root: &Path) -> Option<(PathBuf, String)> {
     ))
 }
 
-fn parse(line: &str) -> Option<(Status, &str)> {
+fn read_head(root: &Path) -> Option<String> {
+    let head = git::run(root, &["rev-parse", "HEAD"])?;
+    Some(String::from_utf8_lossy(&head).trim().to_owned())
+}
+
+fn parse(line: &str) -> Option<(&str, &str)> {
     let (code, path) = line.split_at_checked(3)?;
-    let status = match code.trim_end() {
+    Some((code.trim_end(), path))
+}
+
+fn find_status(code: &str) -> Status {
+    match code {
         "AA" | "DD" => Status::Conflicted,
         code if code.contains('U') => Status::Conflicted,
-        code if code.contains('A') => Status::Added,
+        code if code.contains('A') || code == UNTRACKED => Status::Added,
         _ => Status::Modified,
-    };
-    Some((status, path))
+    }
 }

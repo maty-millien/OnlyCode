@@ -1,3 +1,5 @@
+mod painting;
+
 use std::{fs, process::Command};
 
 use gpui::{Entity, Pixels, Rgba, ScrollDelta, TestAppContext, VisualTestContext, point, px};
@@ -13,8 +15,25 @@ fn git(folder: &TempDir, arguments: &[&str]) {
     assert!(command.output().unwrap().status.success());
 }
 
+fn commit(folder: &TempDir) {
+    git(folder, &["init"]);
+    git(folder, &["add", "a.rs"]);
+    let identity = ["-c", "user.name=a", "-c", "user.email=a"];
+    let commit = ["-c", "commit.gpgsign=false", "commit", "-m", "first"];
+    git(folder, &[&identity[..], &commit[..]].concat());
+}
+
+pub fn show_everything(cx: &mut gpui::App) {
+    crate::settings::change(cx, |settings| {
+        settings.wraps_lines = false;
+        settings.folds_lines = false;
+    });
+}
+
 fn colored(view: &Entity<DiffView>, side: Side, cx: &VisualTestContext) -> Vec<bool> {
-    view.read_with(cx, |view, _| view.pane(side).unwrap().colored_lines())
+    view.read_with(cx, |view, _| {
+        view.content().unwrap().pane(side).colored_lines()
+    })
 }
 
 fn painted(color: Rgba, cx: &mut VisualTestContext) -> Vec<(Pixels, Pixels)> {
@@ -34,14 +53,13 @@ fn colors_and_scrolls_both_sides(cx: &mut TestAppContext) {
     let path = folder.path().join("a.rs");
     let long = format!("let a = \"{}\";", "a".repeat(500));
     fs::write(&path, format!("let a = 1;\na\na\n{long}\n")).unwrap();
-    git(&folder, &["init"]);
-    git(&folder, &["add", "a.rs"]);
-    let identity = ["-c", "user.name=a", "-c", "user.email=a"];
-    let commit = ["-c", "commit.gpgsign=false", "commit", "-m", "first"];
-    git(&folder, &[&identity[..], &commit[..]].concat());
+    commit(&folder);
     fs::write(&path, format!("let a = 2;\na\na\n{long}\nlet b = 3;\n")).unwrap();
 
-    let (view, cx) = cx.add_window_view(|_, cx| DiffView::new(path.clone(), cx));
+    cx.update(show_everything);
+    let review = cx.new(|_| Review::default());
+    let (view, cx) =
+        cx.add_window_view(|_, cx| DiffView::new(path.clone(), review.clone(), Start::First, cx));
     cx.run_until_parked();
     assert_eq!(colored(&view, Side::Old, cx), [true, false, false, true]);
     assert_eq!(
@@ -49,7 +67,8 @@ fn colors_and_scrolls_both_sides(cx: &mut TestAppContext) {
         [true, false, false, true, true]
     );
 
-    let (pale, strong) = (theme::pale_change, theme::change);
+    let pale = |kind| theme::pale_change(kind, false);
+    let strong = |kind| theme::change(kind, false);
     let changed = cx.debug_bounds("new-line-0").unwrap();
     let added = cx.debug_bounds("new-line-4").unwrap();
     let after_the_end = cx.debug_bounds("old-line-3").unwrap().bottom();
@@ -66,6 +85,14 @@ fn colors_and_scrolls_both_sides(cx: &mut TestAppContext) {
         [insertion, insertion, (added.top(), added.bottom())]
     );
 
+    let check = cx.debug_bounds("check-change-0-Empty").unwrap();
+    assert_eq!(check.top(), changed.top());
+    cx.simulate_click(check.center(), Default::default());
+    assert!(cx.debug_bounds("check-change-0-Full").is_some());
+    let reviewed = theme::pale_change(ChangeKind::Modified, true);
+    assert_eq!(painted(reviewed, cx), modified);
+    assert_eq!(painted(pale(ChangeKind::Added), cx).len(), 1);
+
     let line = cx.debug_bounds("old-line-1").unwrap();
     cx.simulate_event(ScrollEvent {
         position: point(line.left() + px(10.), line.center().y),
@@ -77,6 +104,9 @@ fn colors_and_scrolls_both_sides(cx: &mut TestAppContext) {
     assert_eq!(moved, line.left() - px(100.));
 
     fs::write(&path, format!("let a = 2;\nlet c = 4;\na\n{long}\n")).unwrap();
+    let diff = project::FileDiff::read(&path, Whitespace::Compared);
+    view.update(cx, |view, cx| view.show(diff, cx));
+    assert_eq!(colored(&view, Side::New, cx), [true, false, false, true]);
     view.update(cx, DiffView::refresh);
     cx.run_until_parked();
     assert_eq!(colored(&view, Side::New, cx), [true, true, false, true]);

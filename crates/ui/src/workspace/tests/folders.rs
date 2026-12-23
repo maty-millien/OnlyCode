@@ -10,7 +10,7 @@ fn open_sample(cx: &mut TestAppContext) -> (TempDir, Entity<Workspace>, VisualTe
 
 #[gpui::test]
 fn animates_a_folder_and_reverses_it(cx: &mut TestAppContext) {
-    let (_folder, workspace, mut window) = open_sample(cx);
+    let (folder, workspace, mut window) = open_sample(cx);
     let cx = &mut window;
     let closed = top("entry-1", cx);
     let opened = closed + ROW_HEIGHT;
@@ -46,6 +46,14 @@ fn animates_a_folder_and_reverses_it(cx: &mut TestAppContext) {
     cx.update(|_, cx| cx.set_reduce_motion(true));
     press("entry-0", cx);
     assert_eq!(names(&workspace, cx), ["app", "README.md"]);
+
+    cx.update(|_, cx| cx.set_reduce_motion(false));
+    fs::remove_file(folder.path().join("app/main.rs")).unwrap();
+    for _ in 0..2 {
+        press("entry-0", cx);
+        assert_eq!(next_frame(STEP, cx), 0);
+        assert_eq!(top("entry-1", cx), closed);
+    }
 }
 
 #[gpui::test]
@@ -90,7 +98,7 @@ fn scrolls_back_to_the_top_of_a_new_folder(cx: &mut TestAppContext) {
     for index in 0..500 {
         fs::write(long_folder.path().join(format!("{index}.txt")), "").unwrap();
     }
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    cx.simulate_keystrokes(keymap::OPEN_FOLDER);
     choose(&long_folder, cx);
     assert!(cx.debug_bounds("icon-vs").is_some());
     let position = cx.debug_bounds("entry-0").unwrap().center();
@@ -101,7 +109,7 @@ fn scrolls_back_to_the_top_of_a_new_folder(cx: &mut TestAppContext) {
     });
     assert!(cx.debug_bounds("entry-0").is_none());
 
-    cx.simulate_keystrokes(menu::OPEN_FOLDER_KEY);
+    cx.simulate_keystrokes(keymap::OPEN_FOLDER);
     choose(&long_folder, cx);
     assert!(cx.debug_bounds("entry-0").is_some());
 }

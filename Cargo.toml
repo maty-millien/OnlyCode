@@ -12,6 +12,7 @@ futures = "0.3"
 gpui = "=0.3.0"
 gpui_platform = { version = "=0.3.0", features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
 highlight = { path = "crates/highlight" }
+image = { version = "0.25", default-features = false }
 icons = { path = "crates/icons" }
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["NSAccessibility", "NSWorkspace"] }
 project = { path = "crates/project" }

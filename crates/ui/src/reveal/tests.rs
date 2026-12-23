@@ -42,6 +42,7 @@ fn rows_follow_the_folder_as_it_opens_and_closes() {
         assert_eq!(frame.turn(FOLDER, true), visible / CHILDREN as f32);
         assert_eq!([frame.turn(1, true), frame.turn(1, false)], [1., 0.]);
     }
+    assert_eq!(Frame::default().turn(0, true), 1.);
     assert!(opening.frame(middle).is_expanded(FOLDER, true));
     assert!(!closing.frame(middle).is_expanded(FOLDER, true));
     assert!(closing.frame(middle).is_expanded(1, true));

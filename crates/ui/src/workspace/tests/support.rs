@@ -1,6 +1,9 @@
+mod diffs;
+
 use gpui::OwnedMenuItem;
 
 use super::*;
+pub use diffs::*;
 
 pub fn sample_folder() -> TempDir {
     let folder = tempfile::tempdir().unwrap();
