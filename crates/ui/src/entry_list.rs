@@ -15,7 +15,7 @@ use crate::{
 };
 
 pub const ROW_HEIGHT: Pixels = px(26.5);
-const INDENT: Pixels = px(20.);
+const INDENT: Pixels = px(24.);
 const NAME_GAP: Pixels = px(8.);
 const GUIDE_WIDTH: Pixels = px(1.);
 const GUIDE_GAP: Pixels = px(4.);
@@ -152,7 +152,7 @@ fn render_guide(index: usize, level: usize) -> Div {
         .absolute()
         .top_0()
         .bottom_0()
-        .left(entry_left(level) + (file_icon::SIZE - GUIDE_WIDTH) / 2.)
+        .left(entry_left(level) + (INDENT - PADDING - GUIDE_WIDTH) / 2.)
         .w(GUIDE_WIDTH)
         .bg(theme::border())
 }
