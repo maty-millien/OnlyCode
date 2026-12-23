@@ -1,5 +1,5 @@
 - After completing your task, always run `scripts/ci.sh`.
-- Don't write comments. Put your architectural decisions in ADRs, in `docs/ADR`.
+- Don't write comments. Only important decisions get an ADR, in `docs/ADR`.
 - A file should not exceed 200 lines.
 - A function should have a single responsibility.
 - Keep tests in a separate file from the source code.
