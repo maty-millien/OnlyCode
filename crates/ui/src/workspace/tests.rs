@@ -1,5 +1,6 @@
 mod acting;
 mod diffs;
+mod file_tabs;
 mod folders;
 mod names;
 mod painting;
@@ -166,7 +167,6 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     fs::write(repository.path().join("app/main.rs"), "edited").unwrap();
     refresh_changes(cx);
     assert!(cx.debug_bounds("status-1-Modified").is_some());
-
     assert!(cx.debug_bounds("status-0-Modified").is_some());
 
     assert!(cx.debug_bounds("file-view").is_none());
@@ -175,9 +175,9 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("line-0").is_some());
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");
-    workspace.read_with(cx, |workspace, _| {
-        assert!(workspace.is_open(&readme));
-        assert!(!workspace.is_open(repository.path()));
+    workspace.read_with(cx, |workspace, cx| {
+        assert!(workspace.is_open(&readme, cx));
+        assert!(!workspace.is_open(repository.path(), cx));
     });
 
     let text = format!("{}\t`b`\t`c`", "- a\n".repeat(600));

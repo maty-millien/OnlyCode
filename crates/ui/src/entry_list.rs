@@ -93,7 +93,7 @@ fn render_entry(
     frame: Frame,
     cx: &mut Context<Workspace>,
 ) -> Stateful<Div> {
-    let is_open = workspace.is_open(&entry.path);
+    let is_open = workspace.is_open(&entry.path, cx);
     let is_expanded = frame.is_expanded(index, entry.is_expanded);
     let full_name = workspace.visible_full_name(index);
     div()

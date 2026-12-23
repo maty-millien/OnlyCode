@@ -46,6 +46,10 @@ impl Workspace {
         self.panels.shows_chat()
     }
 
+    pub fn is_under_window_buttons(&self) -> bool {
+        cfg!(target_os = "macos") && !self.shows_chat()
+    }
+
     pub fn show_sidebar(&mut self, view: SidebarView, cx: &mut Context<Self>) {
         self.panels.view = view;
         self.panels.shows_sidebar = true;

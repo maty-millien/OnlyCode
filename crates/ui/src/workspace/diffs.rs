@@ -1,6 +1,6 @@
 use std::{io, path::Path};
 
-use gpui::{AppContext, Context, ScrollStrategy};
+use gpui::{App, AppContext, Context, ScrollStrategy};
 use project::File;
 
 use super::Workspace;
@@ -10,17 +10,30 @@ use crate::{
 };
 
 impl Workspace {
-    pub fn is_open(&self, path: &Path) -> bool {
-        self.open_path.as_deref() == Some(path)
+    pub(super) fn open_path<'a>(&'a self, cx: &'a App) -> Option<&'a Path> {
+        match &self.open_diff {
+            Some(diff) => Some(&diff.read(cx).path),
+            None => self
+                .open_files
+                .active()
+                .map(|view| view.file.path.as_path()),
+        }
+    }
+
+    pub fn is_open(&self, path: &Path, cx: &App) -> bool {
+        self.open_path(cx) == Some(path)
     }
 
     pub(super) fn open_file(&mut self, path: &Path, cx: &mut Context<Self>) -> io::Result<()> {
         let file = File::read(path)?;
-        self.remember_place(cx);
-        self.open_file = Some(FileView::new(file, cx));
-        self.open_diff = None;
-        self.open_path = Some(path.to_path_buf());
+        self.close_diff(cx);
+        self.open_files.open(FileView::new(file, cx), cx);
         Ok(())
+    }
+
+    pub(super) fn close_diff(&mut self, cx: &Context<Self>) {
+        self.remember_place(cx);
+        self.open_diff = None;
     }
 
     pub fn open_diff_at_last_place(&mut self, path: &Path, cx: &mut Context<Self>) {
@@ -30,7 +43,7 @@ impl Workspace {
     }
 
     pub fn open_diff(&mut self, path: &Path, start: Start, cx: &mut Context<Self>) {
-        if self.open_diff.is_none() || !self.is_open(path) {
+        if self.open_diff.is_none() || !self.is_open(path, cx) {
             self.remember_place(cx);
             let review = self.review.clone();
             let diff = cx.new(|cx| DiffView::new(path.to_path_buf(), review, start, cx));
@@ -39,8 +52,6 @@ impl Workspace {
             }
             cx.subscribe(&diff, Self::handle_diff_event).detach();
             self.open_diff = Some(diff);
-            self.open_file = None;
-            self.open_path = Some(path.to_path_buf());
             self.show_in_list(path, cx);
         }
         self.show_result(Ok::<_, io::Error>(()), cx);
@@ -52,7 +63,9 @@ impl Workspace {
         };
         let (path, line) = (diff.read(cx).path.clone(), diff.read(cx).shown_line());
         let result = self.open_file(&path, cx);
-        if let Some(view) = &mut self.open_file {
+        if result.is_ok()
+            && let Some(view) = self.open_files.active_mut()
+        {
             view.scroll_to_line(line);
         }
         self.show_result(result, cx);

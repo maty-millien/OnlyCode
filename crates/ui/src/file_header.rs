@@ -17,7 +17,7 @@ use crate::{
 
 const UP: f32 = -1.;
 const DOWN: f32 = 1.;
-const WINDOW_BUTTONS_WIDTH: gpui::Pixels = px(84.);
+pub const WINDOW_BUTTONS_WIDTH: gpui::Pixels = px(84.);
 const FILE: &[u8] = include_bytes!("../../../assets/icons/interface/file.svg");
 const COMPARE: &[u8] = include_bytes!("../../../assets/icons/interface/git-compare.svg");
 const FOLD: &[u8] = include_bytes!("../../../assets/icons/interface/fold.svg");
@@ -55,7 +55,8 @@ pub fn render_diff(
 fn render(path: &Path, workspace: &Workspace) -> Div {
     let root = workspace.project.as_ref().map(|project| project.root());
     let relative = root.and_then(|root| path.strip_prefix(root).ok());
-    let is_under_buttons = cfg!(target_os = "macos") && !workspace.shows_chat();
+    let has_tabs = !workspace.open_files.views().is_empty();
+    let is_under_buttons = !has_tabs && workspace.is_under_window_buttons();
     div()
         .flex_none()
         .flex()

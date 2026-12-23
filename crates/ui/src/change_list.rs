@@ -76,7 +76,7 @@ fn render_file(
     let review = workspace.review.read(cx);
     let file = review.files.get(index)?.clone();
     let (reviewed, count) = (review.reviewed_count(&file), file.changes.len());
-    let is_open = workspace.is_open(&file.path);
+    let is_open = workspace.is_open(&file.path, cx);
     let (path, checked_path) = (file.path.clone(), file.path.clone());
     let checkbox = checkbox::render(
         "reviewed",

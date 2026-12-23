@@ -18,13 +18,16 @@ mod main_area;
 mod menu;
 mod mock_chats;
 mod motion;
+mod open_files;
 #[cfg(test)]
 mod painting;
 mod reveal;
 mod review;
 mod settings;
 mod sidebar;
-mod tabs;
+mod tab_bar;
+mod tab_characters;
+mod tab_folder;
 mod theme;
 mod tooltip;
 mod window_options;

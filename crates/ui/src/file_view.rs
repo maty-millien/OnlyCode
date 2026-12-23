@@ -1,8 +1,10 @@
+mod arranging;
+
 use std::ops::Range;
 
 use gpui::{
-    App, Context, Div, ListHorizontalSizingBehavior, Pixels, ScrollStrategy, Task,
-    UniformListScrollHandle, div, point, prelude::*, px, uniform_list,
+    App, Context, Div, ListHorizontalSizingBehavior, Pixels, Task, UniformListScrollHandle, div,
+    prelude::*, px, uniform_list,
 };
 use highlight::Span;
 use project::File;
@@ -10,13 +12,10 @@ use project::File;
 use crate::{
     code::{self, Metrics},
     diff_view::{
-        rows::{
-            Row, Rows,
-            wrapping::{Piece, Wrapper},
-        },
+        rows::{Row, Rows, wrapping::Piece},
         viewport::Viewport,
     },
-    highlighting, settings, tabs, theme,
+    highlighting, settings, tab_characters, theme,
     workspace::Workspace,
 };
 
@@ -43,14 +42,15 @@ pub struct FileView {
 
 impl FileView {
     pub fn new(mut file: File, cx: &mut Context<Workspace>) -> Self {
+        let path = file.path.clone();
         let highlighting =
-            highlighting::start(file.clone(), cx, |workspace: &mut Workspace, batch| {
-                if let Some(view) = &mut workspace.open_file {
+            highlighting::start(file.clone(), cx, move |workspace: &mut Workspace, batch| {
+                if let Some(view) = workspace.open_files.find_mut(&path) {
                     view.highlights.extend(batch);
                 }
             });
         for line in &mut file.lines {
-            *line = tabs::expand(line);
+            *line = tab_characters::expand(line);
         }
         Self {
             highlights: Vec::new(),
@@ -65,66 +65,13 @@ impl FileView {
         }
     }
 
-    pub fn scroll_to_line(&mut self, line: usize) {
-        self.target_line = Some(line);
-    }
-
-    pub fn arrange(&mut self, cx: &App) {
-        if self.viewport.width() == Pixels::ZERO {
-            return;
-        }
-        let metrics = Metrics::read(cx);
-        let wraps_lines = settings::get(cx).wraps_lines;
-        let width = wraps_lines.then(|| self.text_width(metrics));
-        let layout = Layout { width, metrics };
-        if self.layout != Some(layout) {
-            let top_line = self.top_line();
-            self.rows = self.wrap_lines(layout, cx);
-            self.layout = Some(layout);
-            self.restore_top_line(top_line, layout);
-        }
-        if let Some(line) = self.target_line.take() {
-            let row = self.rows.row_of(line as f32) as usize;
-            self.scroll.scroll_to_item(row, ScrollStrategy::Center);
-        }
-    }
-
-    fn text_width(&self, metrics: Metrics) -> Pixels {
-        let number_width = metrics.number_width(self.file.lines.len());
-        (self.viewport.width() - SIDE_PADDING * 2. - number_width - NUMBER_GAP).floor()
-    }
-
-    fn wrap_lines(&self, layout: Layout, cx: &App) -> Rows {
-        let mut wrapper = Wrapper::new(layout.width, layout.metrics, cx);
-        let mut rows = Rows::default();
-        for (index, line) in self.file.lines.iter().enumerate() {
-            let pieces = wrapper.wrap(line);
-            let count = pieces.len();
-            rows.push_line(index, pieces, count);
-        }
-        rows
-    }
-
-    fn top_line(&self) -> f32 {
-        let top = -self.scroll.0.borrow().base_handle.offset().y;
-        let height = self.layout.map(|layout| layout.metrics.line_height);
-        height.map_or(0., |height| self.rows.line_at(top / height))
-    }
-
-    fn restore_top_line(&self, line: f32, layout: Layout) {
-        let handle = &self.scroll.0.borrow().base_handle;
-        let top = layout.metrics.line_height * self.rows.row_of(line);
-        let left = layout.width.map_or(handle.offset().x, |_| Pixels::ZERO);
-        handle.set_offset(point(left, -top));
-    }
-
     pub fn render(&self, cx: &mut Context<Workspace>) -> impl IntoElement + use<> {
         let metrics = Metrics::read(cx);
         let list = uniform_list(
             "lines",
             self.rows.len(),
             cx.processor(move |workspace, range: Range<usize>, _, cx| {
-                let view = workspace.open_file.as_ref();
+                let view = workspace.open_files.active();
                 view.map_or_else(Vec::new, |view| view.render_visible(range, metrics, cx))
             }),
         );
