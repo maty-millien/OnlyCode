@@ -1,10 +1,11 @@
 use std::{io, path::Path, sync::Arc};
 
-use gpui::{AnyElement, App, Global, Image, ImageFormat, div, img, prelude::*, rgb};
+use gpui::{AnyElement, App, Global, Image, ImageFormat, Pixels, div, img, prelude::*, px, rgb};
 use icons::{Color, Icon, IconPack};
 
 use crate::{icon, menu};
 
+pub const SIZE: Pixels = px(18.);
 const DEFAULT_PACK: &str = "onlycode";
 
 struct ActivePack(IconPack);
@@ -37,8 +38,11 @@ pub fn render_folder(path: &Path, is_open: bool, cx: &App) -> Option<AnyElement>
 
 fn render(icon: Icon) -> AnyElement {
     match icon.color {
-        Color::Inherited => icon::render(icon.name, icon.svg).into_any_element(),
+        Color::Inherited => icon::render(icon.name, icon.svg)
+            .size(SIZE)
+            .into_any_element(),
         Color::Tint(color) => icon::render(icon.name, icon.svg)
+            .size(SIZE)
             .text_color(rgb(color))
             .into_any_element(),
         Color::Original => render_image(icon).into_any_element(),
@@ -49,7 +53,7 @@ fn render_image(icon: Icon) -> impl IntoElement + use<> {
     let image = Image::from_bytes(ImageFormat::Svg, icon.svg.to_vec());
     div()
         .debug_selector(|| format!("icon-{}", icon.name))
-        .size(icon::SIZE)
+        .size(SIZE)
         .flex_none()
         .child(img(Arc::new(image)).size_full())
 }

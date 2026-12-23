@@ -6,7 +6,7 @@ use gpui::{
 use project::{Entry, Status};
 
 use crate::{
-    entry_icon, entry_name, icon,
+    entry_icon, entry_name, file_icon, icon,
     reveal::Frame,
     sidebar::PADDING,
     theme,
@@ -129,7 +129,7 @@ fn render_entry(
 }
 
 pub fn fitting_width(entry: &Entry, window: &Window) -> Pixels {
-    let name_left = entry_left(entry.depth) + INDENT + icon::SIZE + NAME_GAP;
+    let name_left = entry_left(entry.depth) + INDENT + file_icon::SIZE + NAME_GAP;
     name_left + entry_name::width(&entry.name, window) + PADDING
 }
 
