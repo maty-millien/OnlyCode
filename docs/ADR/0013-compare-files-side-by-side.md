@@ -5,25 +5,18 @@
 
 ## Context
 
-Agents change files, and the user needs to review what they did. The look of the JetBrains diff was asked for: two columns, with colored blocks joined by curves.
+Agents change files, and the user needs to review what they did, in two columns joined by curves, as in JetBrains.
 
 ## Decision
 
-**What is compared.** The last commit, on the left, and the file on disk, on the right. This is what the colors of the sidebar already mean. Comparing with the index would show nothing for a file that is fully staged.
+The left side is the last commit and the right side is the file on disk. Comparing with the index would show nothing for a file that is fully staged.
 
-**Opening.** The list of changes opens the diff, and the list of files opens the plain file. See ADR 0014.
+Each side is a list of rows of the same height. A row is a line, a part of a long line, or a fold. GPUI's `uniform_list` needs one height for all items, and the curves need the position of rows that are not drawn, so a wrapped line cannot be one taller item.
 
-**Data.** `project` reads the committed file with `git cat-file --filters`, so that both sides have the line endings and filters of the checkout. Lines and words are compared with `similar`, which accepts a time limit: after 500 ms the result is less precise but still correct. Words are split by our own function, because `similar` only splits them at spaces.
-
-**Scrolling.** No empty lines are added. One position, counted in rows, drives both columns: where one side has more lines, the other one waits. The lines a third of the way down the view are the ones kept side by side. The curves are drawn from the positions of both columns, in the same frame.
-
-**Colors.** They are mixed from the colors of the theme. Changed lines are pale, and only the changed words, line numbers and curves are stronger, so that the code stays readable. Removed lines are gray, as in JetBrains.
-
-**Motion.** Nothing is animated. The diff appears when it is ready, and moving between changes is immediate, because both happen many times a day.
-
-**Refresh.** The status of a file does not change when a modified file is modified again. The open diff therefore checks the commit and the date and size of the file every two seconds, and keeps its place when it changes.
+No empty lines are added to align the sides. One position drives both columns: where one side has more rows, the other one waits.
 
 ## Consequences
 
-- Git filters run when a diff opens. With Git LFS this may download the committed file, in the background.
-- Folding and long lines are described in ADR 0016, and reverting in ADR 0017.
+- Alignment, curves, folds and checkboxes all count in rows, not in lines.
+- Both sides must have the same width, so the split cannot be dragged.
+- GPUI has no text selection or text field, so the ones in the diff are ours and are basic.
