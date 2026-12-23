@@ -91,6 +91,9 @@ fn every_pack_loads_and_picks_icons() {
     let expected = [
         ("main.rs", "rust"),
         ("Cargo.toml", "cargo"),
+        ("Cargo.lock", "cargo-lock"),
+        ("go.sum", "go-module-lock"),
+        ("other.lock", "lock"),
         ("other.toml", "toml"),
         ("button.test.tsx", "test-react"),
         (".env.production.local", "env"),
