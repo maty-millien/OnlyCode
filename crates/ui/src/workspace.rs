@@ -2,6 +2,7 @@ mod actions;
 mod changes;
 mod diffs;
 mod entries;
+mod file_tabs;
 mod names;
 mod notices;
 mod panels;
@@ -23,10 +24,9 @@ use project::{Project, Revert};
 use crate::{
     chat_sidebar,
     diff_view::{DiffView, Folding, Start},
-    file_icon,
-    file_view::FileView,
-    island, main_area,
+    file_icon, island, main_area,
     menu::{OpenFolder, UseIconPack},
+    open_files::OpenFiles,
     reveal::Reveal,
     review::Review,
     sidebar::{self, ResizeSidebar},
@@ -35,10 +35,9 @@ use crate::{
 
 pub struct Workspace {
     pub project: Option<Project>,
-    pub open_file: Option<FileView>,
+    pub open_files: OpenFiles,
     pub open_diff: Option<Entity<DiffView>>,
     pub review: Entity<Review>,
-    open_path: Option<PathBuf>,
     pub panels: Panels,
     pub changes_scroll: UniformListScrollHandle,
     places: HashMap<PathBuf, (Start, Folding)>,
@@ -58,9 +57,8 @@ impl Workspace {
     pub fn new(folder: Option<PathBuf>, cx: &mut Context<Self>) -> Self {
         let mut workspace = Self {
             project: None,
-            open_file: None,
+            open_files: OpenFiles::default(),
             open_diff: None,
-            open_path: None,
             review: cx.new(|_| Review::default()),
             panels: Panels::default(),
             changes_scroll: UniformListScrollHandle::new(),
@@ -108,9 +106,8 @@ impl Workspace {
 
     fn show_project(&mut self, project: Project, cx: &mut Context<Self>) {
         self.project = Some(project);
-        self.open_file = None;
+        self.open_files = OpenFiles::default();
         self.open_diff = None;
-        self.open_path = None;
         self.places.clear();
         self.reverts.clear();
         self.notice = None;
@@ -166,6 +163,9 @@ impl Focusable for Workspace {
 
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if let Some(view) = self.open_files.active_mut() {
+            view.arrange(cx);
+        }
         let sidebar_width = self.limit_sidebar(self.sidebar_width, window);
         let frame = self.next_frame(window, cx);
         let chat = self
@@ -179,6 +179,9 @@ impl Render for Workspace {
             .track_focus(&self.focus_handle)
             .on_action(cx.listener(Self::choose_folder))
             .on_action(cx.listener(Self::use_icon_pack))
+            .on_action(cx.listener(Self::close_shown_item))
+            .on_action(cx.listener(Self::next_tab))
+            .on_action(cx.listener(Self::previous_tab))
             .on_drag_move(cx.listener(Self::resize_sidebar))
             .bg(theme::background())
             .text_color(theme::text())

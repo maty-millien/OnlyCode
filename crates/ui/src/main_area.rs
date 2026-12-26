@@ -4,7 +4,7 @@ use crate::{
     file_header,
     island::{self, MARGIN},
     menu::OpenFolder,
-    theme,
+    tab_bar, theme,
     workspace::Workspace,
 };
 
@@ -14,17 +14,20 @@ pub fn render(workspace: &Workspace, cx: &mut Context<Workspace>) -> Div {
     } else if let Some(diff) = &workspace.open_diff {
         let header = file_header::render_diff(diff, workspace, cx);
         render_open_item(header).child(diff.clone())
-    } else if let Some(view) = &workspace.open_file {
+    } else if let Some(view) = workspace.open_files.active() {
         let header = file_header::render_file(view, workspace, cx);
         render_open_item(header).child(view.render(cx))
     } else {
         div().flex_1()
     };
+    let has_tabs = !workspace.open_files.views().is_empty();
+    let tabs = has_tabs.then(|| tab_bar::render(workspace, cx));
     island::render()
         .debug_selector(|| "main-area".into())
         .flex_1()
         .min_w_0()
         .mx(MARGIN)
+        .children(tabs)
         .child(content)
         .children(workspace.render_notice(cx))
         .children(workspace.error.clone().map(render_error))

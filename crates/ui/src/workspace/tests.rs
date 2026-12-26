@@ -1,5 +1,6 @@
 mod acting;
 mod diffs;
+mod file_tabs;
 mod folders;
 mod names;
 mod painting;
@@ -51,20 +52,22 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("open-folder").is_none());
     assert_eq!(names(&workspace, cx), ["app", "README.md"]);
     let folder_icon = cx.debug_bounds("icon-folder-app").unwrap();
-    let file_icon = cx.debug_bounds("icon-readme_dark").unwrap();
+    let file_icon = cx.debug_bounds("icon-readme").unwrap();
     assert_eq!(file_icon.left(), folder_icon.left());
     assert_eq!(file_icon.size, folder_icon.size);
     click("entry-0", cx);
     assert!(cx.debug_bounds("icon-folder-app-open").is_some());
     click("entry-0", cx);
-    assert!(cx.debug_bounds("icon-chevron").is_some());
+    assert!(cx.debug_bounds("icon-chevron").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_none());
 
     use_icon_pack("plain", cx);
     let folder_icon = cx.debug_bounds("icon-folder").unwrap();
     let file_icon = cx.debug_bounds("icon-file").unwrap();
     assert_eq!(file_icon.left(), folder_icon.left());
-    assert!(cx.debug_bounds("icon-readme_dark").is_none());
+    assert_eq!(file_icon.size, folder_icon.size);
+    assert_eq!(file_icon.size.width, file_icon::SIZE);
+    assert!(cx.debug_bounds("icon-readme").is_none());
     assert_eq!(checked_icon_packs(cx), ["plain"]);
     use_icon_pack("missing", cx);
     assert!(error(&workspace, cx).is_some());
@@ -74,7 +77,7 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     let window_width = cx.update(|window, _| window.viewport_size().width);
     assert_eq!(
         cx.debug_bounds("entry-0").unwrap().right(),
-        window_width - island::MARGIN
+        window_width - island::MARGIN - sidebar::ROW_MARGIN
     );
 
     assert_eq!(sidebar_width(cx), sidebar::DEFAULT_WIDTH);
@@ -107,25 +110,26 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         cx.debug_bounds("entry-0").unwrap().right(),
-        window_width - island::MARGIN
+        window_width - island::MARGIN - sidebar::ROW_MARGIN
     );
 
     click("entry-0", cx);
     assert_eq!(names(&workspace, cx), ["app", "main.rs", "README.md"]);
     assert!(cx.debug_bounds("icon-folder").is_none());
     assert!(cx.debug_bounds("icon-folder-open").is_some());
-    let chevron = cx.debug_bounds("icon-chevron").unwrap();
+    let icon = cx.debug_bounds("icon-folder-open").unwrap();
     let guide = cx.debug_bounds("guide-1-0").unwrap();
-    assert_eq!(guide.center().x, chevron.center().x);
+    assert_eq!(guide.center().x, icon.center().x);
     let row = cx.debug_bounds("entry-0").unwrap();
-    assert_eq!(chevron.left(), row.left() + px(16.));
+    assert_eq!(icon.left(), row.left() + sidebar::ROW_PADDING);
+    let sidebar = cx.debug_bounds("sidebar").unwrap();
+    assert_eq!(row.left() - sidebar.left(), sidebar::ROW_MARGIN);
     let (folder_name, file_name) = (cx.debug_bounds("name-0"), cx.debug_bounds("name-1"));
     let indent = file_name.unwrap().left() - folder_name.unwrap().left();
-    assert_eq!(indent, px(20.));
-    assert_eq!(
-        guide.size.height,
-        cx.debug_bounds("entry-1").unwrap().size.height
-    );
+    assert_eq!(indent, px(28.));
+    let row = cx.debug_bounds("entry-1").unwrap();
+    assert_eq!(guide.top() - row.top(), px(4.));
+    assert_eq!(row.bottom() - guide.bottom(), px(4.));
     assert!(cx.debug_bounds("guide-0-0").is_none());
 
     cx.simulate_keystrokes(keymap::OPEN_FOLDER);
@@ -163,7 +167,6 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     fs::write(repository.path().join("app/main.rs"), "edited").unwrap();
     refresh_changes(cx);
     assert!(cx.debug_bounds("status-1-Modified").is_some());
-
     assert!(cx.debug_bounds("status-0-Modified").is_some());
 
     assert!(cx.debug_bounds("file-view").is_none());
@@ -172,9 +175,9 @@ fn opens_a_folder_and_toggles_its_directories(cx: &mut TestAppContext) {
     assert!(cx.debug_bounds("line-0").is_some());
     assert!(cx.debug_bounds("line-1").is_none());
     let readme = repository.path().canonicalize().unwrap().join("README.md");
-    workspace.read_with(cx, |workspace, _| {
-        assert!(workspace.is_open(&readme));
-        assert!(!workspace.is_open(repository.path()));
+    workspace.read_with(cx, |workspace, cx| {
+        assert!(workspace.is_open(&readme, cx));
+        assert!(!workspace.is_open(repository.path(), cx));
     });
 
     let text = format!("{}\t`b`\t`c`", "- a\n".repeat(600));

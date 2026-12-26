@@ -17,6 +17,9 @@ macro_rules! main {
 }
 
 pub const OPEN_FOLDER: &str = main!("o");
+pub const CLOSE_TAB: &str = main!("w");
+pub const NEXT_TAB: &str = "ctrl-tab";
+pub const PREVIOUS_TAB: &str = "ctrl-shift-tab";
 pub const DIFF_CONTEXT: &str = "Diff";
 pub const SEARCH_CONTEXT: &str = "Search";
 const DIFF: Option<&str> = Some(DIFF_CONTEXT);
@@ -36,6 +39,9 @@ pub fn init(cx: &mut App) {
 fn global_keys() -> Vec<KeyBinding> {
     vec![
         KeyBinding::new(OPEN_FOLDER, OpenFolder, None),
+        KeyBinding::new(CLOSE_TAB, CloseTab, None),
+        KeyBinding::new(NEXT_TAB, NextTab, None),
+        KeyBinding::new(PREVIOUS_TAB, PreviousTab, None),
         KeyBinding::new(main!("q"), Quit, None),
         KeyBinding::new("escape", HideFullName, None),
         KeyBinding::new("f7", NextChange, None),
@@ -56,7 +62,6 @@ fn diff_keys() -> Vec<KeyBinding> {
         KeyBinding::new("alt-right", NextFile, DIFF),
         KeyBinding::new("alt-left", PreviousFile, DIFF),
         KeyBinding::new("f4", OpenFile, DIFF),
-        KeyBinding::new("alt-z", ToggleWrap, DIFF),
         KeyBinding::new(main!("c"), Copy, DIFF),
         KeyBinding::new(main!("f"), Find, DIFF),
         KeyBinding::new(REVERT, RevertChange, DIFF),

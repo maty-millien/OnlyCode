@@ -34,9 +34,10 @@ impl Workspace {
     }
 
     pub(super) fn toggle_reviewed(&mut self, cx: &mut Context<Self>) {
-        let Some((diff, path)) = self.open_diff.clone().zip(self.open_path.clone()) else {
+        let Some(diff) = self.open_diff.clone() else {
             return;
         };
+        let path = diff.read(cx).path.clone();
         self.hide_notice(cx);
         let is_file_done = diff.update(cx, |diff, cx| diff.toggle_current(cx));
         let next = self.review.read(cx).next_unreviewed(&path);
@@ -96,7 +97,7 @@ impl Workspace {
     }
 
     fn neighbor(&self, step: isize, cx: &Context<Self>) -> Option<std::path::PathBuf> {
-        let path = self.open_path.as_deref()?;
+        let path = self.open_path(cx)?;
         let file = self.review.read(cx).neighbor(path, step)?;
         Some(file.path.clone())
     }

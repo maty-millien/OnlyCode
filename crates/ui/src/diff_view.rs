@@ -8,12 +8,12 @@ mod pane;
 mod reverting;
 mod reviewing;
 mod row_list;
-mod rows;
+pub mod rows;
 mod scrolling;
 mod search;
 mod selection;
 mod side;
-mod viewport;
+pub mod viewport;
 
 use std::{path::PathBuf, sync::Arc};
 

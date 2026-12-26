@@ -122,14 +122,6 @@ impl Frame {
         is_expanded && !(self.is_moving(index) && self.is_closing)
     }
 
-    pub fn turn(&self, index: usize, is_expanded: bool) -> f32 {
-        if self.is_moving(index) {
-            self.progress
-        } else {
-            f32::from(is_expanded)
-        }
-    }
-
     fn is_moving(&self, index: usize) -> bool {
         self.children > 0 && index == self.folder
     }

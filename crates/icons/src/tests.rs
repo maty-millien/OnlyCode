@@ -91,6 +91,9 @@ fn every_pack_loads_and_picks_icons() {
     let expected = [
         ("main.rs", "rust"),
         ("Cargo.toml", "cargo"),
+        ("Cargo.lock", "cargo-lock"),
+        ("go.sum", "go-module-lock"),
+        ("other.lock", "lock"),
         ("other.toml", "toml"),
         ("button.test.tsx", "test-react"),
         (".env.production.local", "env"),
@@ -105,6 +108,9 @@ fn every_pack_loads_and_picks_icons() {
         ("src", false, "folder-src"),
         ("src", true, "folder-src-open"),
         (".github", false, "folder-github"),
+        (".github/actions", false, "folder-actions"),
+        (".github/workflows", false, "folder-workflows"),
+        ("out", false, "folder-dist"),
         ("__tests__", false, "folder-tests"),
         ("payment-service", false, "folder-services"),
         ("chapter-12", false, "folder-books"),
@@ -114,6 +120,10 @@ fn every_pack_loads_and_picks_icons() {
     for (path, is_open, name) in expected {
         let icon = folder(&onlycode, path, is_open);
         assert_eq!(icon, Some((name.into(), Color::Original)));
+    }
+    let mut drawings = HashMap::new();
+    for (name, svg) in &onlycode.svgs {
+        assert_eq!(drawings.insert(svg, name), None, "{name} is drawn twice");
     }
 }
 

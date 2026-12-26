@@ -8,6 +8,7 @@ actions!(
     onlycode,
     [
         CloseSearch,
+        CloseTab,
         Copy,
         Find,
         FindNext,
@@ -15,11 +16,13 @@ actions!(
         HideFullName,
         NextChange,
         NextFile,
+        NextTab,
         OpenFile,
         OpenFolder,
         Paste,
         PreviousChange,
         PreviousFile,
+        PreviousTab,
         Quit,
         ResetZoom,
         RevertChange,
@@ -46,7 +49,10 @@ pub struct UseIconPack {
 pub fn update(cx: &mut App) {
     cx.set_menus([
         Menu::new("OnlyCode").items([MenuItem::action("Quit OnlyCode", Quit)]),
-        Menu::new("File").items([MenuItem::action("Open Folder…", OpenFolder)]),
+        Menu::new("File").items([
+            MenuItem::action("Open Folder…", OpenFolder),
+            MenuItem::action("Close Tab", CloseTab),
+        ]),
         Menu::new("Edit").items([
             MenuItem::action("Undo Revert", UndoRevert),
             MenuItem::separator(),
@@ -55,6 +61,10 @@ pub fn update(cx: &mut App) {
         ]),
         view_menu(cx),
         review_menu(cx),
+        Menu::new("Window").items([
+            MenuItem::action("Next Tab", NextTab),
+            MenuItem::action("Previous Tab", PreviousTab),
+        ]),
     ]);
 }
 

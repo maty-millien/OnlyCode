@@ -6,7 +6,7 @@ use gpui::{AppContext, Context, Task};
 use highlight::{Highlighter, Span};
 use project::File;
 
-use crate::tabs;
+use crate::tab_characters;
 
 const LINES_PER_BATCH: usize = 500;
 
@@ -39,7 +39,7 @@ fn send_batches(file: &File, sender: &UnboundedSender<Batch>) {
     for lines in file.lines.chunks(LINES_PER_BATCH) {
         let spans = lines
             .iter()
-            .map(|line| tabs::shift(line, highlighter.highlight(line)));
+            .map(|line| tab_characters::shift(line, highlighter.highlight(line)));
         if sender.unbounded_send(spans.collect()).is_err() {
             return;
         }

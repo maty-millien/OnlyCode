@@ -4,7 +4,7 @@ use gpui::{
 
 use super::{Selection, TextPoint, word_at};
 use crate::diff_view::{DiffView, row_list::TEXT_LEFT, rows::Row, side::Side};
-use crate::{code::Metrics, tabs, theme};
+use crate::{code::Metrics, tab_characters, theme};
 
 const AUTO_SCROLL: f32 = 0.5;
 
@@ -97,7 +97,8 @@ impl DiffView {
             let length = content.pane(selection.side).lines[index].len();
             let range = selection.range_in(selection.side, index, length);
             let range = range.unwrap_or(0..0);
-            &line[tabs::shrink(line, range.start)..tabs::shrink(line, range.end)]
+            &line
+                [tab_characters::shrink(line, range.start)..tab_characters::shrink(line, range.end)]
         });
         let text = lines.collect::<Vec<_>>().join("\n");
         if !text.is_empty() {

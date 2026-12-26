@@ -46,7 +46,7 @@ fn turns_chevrons_and_numbers_lines() {
     assert!(icons > 0);
     assert_eq!(turned(&painting, 0.), icons);
     let painting = open(0, window, &mut app);
-    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [1, 0]);
+    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [0, 0]);
 
     let painting = open(1, window, &mut app);
     let digits = painting.sprites_of(theme::line_number());
@@ -60,5 +60,22 @@ fn turns_chevrons_and_numbers_lines() {
         });
     });
     let painting = app.paint(window.into());
-    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [2, 1]);
+    assert_eq!([turned(&painting, 1.), turned(&painting, -1.)], [1, 1]);
+}
+
+#[test]
+fn shows_icons_from_their_first_frame() {
+    let folder = sample_folder();
+    let mut app = PaintedApp::new();
+    app.cx
+        .update(|cx| crate::start(Some(folder.path().into()), cx));
+    app.cx.run_until_parked();
+    let window = app.cx.update(|cx| cx.windows()[0].downcast().unwrap());
+    assert_eq!(app.paint(window.into()).image_count, 2);
+
+    app.cx.update(|cx| {
+        let workspace: Entity<Workspace> = window.entity(cx).unwrap();
+        workspace.update(cx, |workspace, cx| workspace.open_entry(0, cx));
+    });
+    assert_eq!(app.paint_now(window.into()).image_count, 2);
 }

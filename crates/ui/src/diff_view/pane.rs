@@ -7,7 +7,7 @@ use project::{File, FileDiff};
 use super::{DiffView, side::Side};
 use crate::{
     highlighting::{self, Batch},
-    tabs,
+    tab_characters,
 };
 
 pub struct Change {
@@ -37,7 +37,11 @@ impl Pane {
             lines: side.source(diff).to_vec(),
         };
         let changes = find_changes(side, diff, &file.lines);
-        let lines: Vec<String> = file.lines.iter().map(|line| tabs::expand(line)).collect();
+        let lines: Vec<String> = file
+            .lines
+            .iter()
+            .map(|line| tab_characters::expand(line))
+            .collect();
         let highlighting = highlighting::start(file, cx, move |view: &mut DiffView, batch| {
             if let Some(pane) = view.pane_mut(side) {
                 pane.add_highlights(batch);
@@ -109,7 +113,7 @@ fn find_changes(side: Side, diff: &FileDiff, lines: &[String]) -> HashMap<usize,
                 .iter()
                 .filter(|(word_line, _)| *word_line == line);
             let words = words.map(|(_, range)| (range.clone(), ())).collect();
-            let words = tabs::shift(&lines[line], words).into_iter();
+            let words = tab_characters::shift(&lines[line], words).into_iter();
             let words = words.map(|(range, ())| range).collect();
             changes.insert(line, Change { index, words });
         }
